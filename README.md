@@ -1,15 +1,26 @@
 # pceba.github.io
 
-Personal site of Pablo Ceballos Arenas — live at **https://pceba.github.io**.
+Personal website and interactive portfolio of **Pablo Ceballos Arenas**.
 
-Plain HTML, CSS and a few lines of JavaScript. No build step, no dependencies.
+- **Main site:** https://pceba.github.io
+- **Interactive portfolio preview:** https://pceba.github.io/portfolio/
 
-```
-index.html      page content
-styles.css      palette, typography, layout
-main.js         neural network animation, active nav link, lightbox
-assets/img/     optimised photos (portrait, club, campuses)
-assets/logos/   company and university logos
+Built with plain HTML, CSS, and vanilla JavaScript — no build step, no frameworks, zero runtime dependencies.
+
+## Structure
+
+```text
+pceba.github.io/
+├── index.html          # Main personal site
+├── styles.css          # Palette, typography, responsive layout
+├── main.js             # Neural network canvas animation, active nav, lightbox
+├── portfolio/          # Interactive portfolio & 2022–2027 timeline preview
+│   ├── index.html
+│   ├── styles.css
+│   └── script.js
+└── assets/
+    ├── img/            # Optimised photography (portrait, club, campuses)
+    └── logos/          # Company and university logos
 ```
 
 ## Run locally
@@ -18,8 +29,8 @@ assets/logos/   company and university logos
 python -m http.server 8080
 ```
 
-Then open http://localhost:8080.
+Then open http://localhost:8080 (or http://localhost:8080/portfolio/).
 
-## Publish
+## Deployment
 
-Push to `main`. GitHub Pages redeploys automatically in about a minute.
+Push to `main`. GitHub Pages rebuilds and deploys automatically.
