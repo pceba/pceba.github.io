@@ -76,11 +76,116 @@
       </div>
     </section>
 
+    <!-- Horizontal Interactive Timeline (2022 - 2027) -->
+    <section class="timeline-section" aria-label="Trajectory timeline 2022 to 2027">
+      <div class="timeline-card">
+        <div class="timeline-head">
+          <span class="timeline-label">Timeline</span>
+          <span class="timeline-swipe-hint">&larr; Swipe</span>
+        </div>
+
+        <div class="timeline-scroll">
+          <svg class="timeline-svg" viewBox="0 0 920 225" role="img" aria-label="Chronological timeline from CUNEF Madrid in 2022 through Cologne, Kearney, Consulting Club, Oliver Wyman, Singapore, to Graduation in May 2027">
+            <!-- Base track (Sep 2022 to Oct 2027) -->
+            <line class="tl-track" x1="56" y1="112" x2="872" y2="112" />
+
+            <!-- Year ticks & labels -->
+            <g class="tl-years">
+              <line x1="112" y1="108" x2="112" y2="116" />
+              <text x="112" y="136">2023</text>
+
+              <line x1="274" y1="108" x2="274" y2="116" />
+              <text x="274" y="136">2024</text>
+
+              <line x1="436" y1="108" x2="436" y2="116" />
+              <text x="436" y="136">2025</text>
+
+              <line x1="598" y1="108" x2="598" y2="116" />
+              <text x="598" y="136">2026</text>
+
+              <line x1="760" y1="108" x2="760" y2="116" />
+              <text x="760" y="136">2027</text>
+            </g>
+
+            <!-- Duration bars on track -->
+            <line class="tl-bar tl-study" x1="382" y1="112" x2="436" y2="112" />
+            <line class="tl-bar tl-work" x1="504" y1="112" x2="532" y2="112" />
+            <line class="tl-bar tl-work" x1="666" y1="112" x2="694" y2="112" />
+            <line class="tl-bar tl-now" x1="696" y1="112" x2="760" y2="112" />
+
+            <!-- 1. CUNEF, Madrid (Sep 2022) - ABOVE -->
+            <g class="tl-node" tabindex="0" data-tl-city="madrid" data-tl-drawer="drawer-edu">
+              <line class="tl-stem" x1="58" y1="106" x2="58" y2="66" />
+              <circle class="tl-dot-ring tl-study-dot" cx="58" cy="112" r="5" />
+              <text class="tl-title" x="58" y="38" text-anchor="start">CUNEF, Madrid</text>
+              <text class="tl-sub" x="58" y="55" text-anchor="start">Double degree, 2022</text>
+            </g>
+
+            <!-- 2. Cologne (Sep - Dec 2024) - BELOW -->
+            <g class="tl-node" tabindex="0" data-tl-city="cologne" data-tl-drawer="drawer-edu">
+              <line class="tl-stem" x1="409" y1="118" x2="409" y2="162" />
+              <circle class="tl-dot-ring tl-study-dot" cx="409" cy="112" r="5" />
+              <text class="tl-title" x="409" y="182" text-anchor="middle">Cologne</text>
+              <text class="tl-sub" x="409" y="199" text-anchor="middle">CBS exchange, 2024</text>
+            </g>
+
+            <!-- 3. Kearney (Jun - Jul 2025) - ABOVE -->
+            <g class="tl-node" tabindex="0" data-tl-city="madrid" data-tl-drawer="drawer-kearney">
+              <line class="tl-stem" x1="518" y1="106" x2="518" y2="66" />
+              <circle class="tl-dot-solid tl-work-dot" cx="518" cy="112" r="5" />
+              <text class="tl-title" x="518" y="38" text-anchor="middle">Kearney</text>
+              <text class="tl-sub" x="518" y="55" text-anchor="middle">BA intern, 2025</text>
+            </g>
+
+            <!-- 4. Consulting Club (Sep 2025) - BELOW -->
+            <g class="tl-node" tabindex="0" data-tl-city="madrid" data-tl-drawer="drawer-club">
+              <line class="tl-stem" x1="548" y1="118" x2="548" y2="162" />
+              <circle class="tl-dot-ring tl-club-dot" cx="548" cy="112" r="5" />
+              <text class="tl-title" x="548" y="182" text-anchor="middle">Consulting Club</text>
+              <text class="tl-sub" x="548" y="199" text-anchor="middle">Founded, 2025</text>
+            </g>
+
+            <!-- 5. Oliver Wyman (Jun - Jul 2026) - ABOVE -->
+            <g class="tl-node" tabindex="0" data-tl-city="madrid" data-tl-drawer="drawer-ow">
+              <line class="tl-stem" x1="680" y1="106" x2="680" y2="66" />
+              <circle class="tl-dot-solid tl-work-dot" cx="680" cy="112" r="5" />
+              <text class="tl-title" x="680" y="38" text-anchor="middle">Oliver Wyman</text>
+              <text class="tl-sub" x="680" y="55" text-anchor="middle">D&amp;A intern, 2026</text>
+            </g>
+
+            <!-- 6. Singapore (Aug - Dec 2026, Now) - BELOW -->
+            <g class="tl-node is-now" tabindex="0" data-tl-city="singapore" data-tl-drawer="drawer-edu">
+              <line class="tl-stem" x1="728" y1="118" x2="728" y2="162" />
+              <circle class="tl-now-halo" cx="728" cy="112" r="13" />
+              <circle class="tl-dot-solid tl-now-dot" cx="728" cy="112" r="5.5" />
+              <text class="tl-title tl-now-text" x="728" y="182" text-anchor="middle">Singapore</text>
+              <text class="tl-sub" x="728" y="199" text-anchor="middle">SMU exchange, now</text>
+            </g>
+
+            <!-- 7. Graduation (May 2027) - ABOVE -->
+            <g class="tl-node" tabindex="0" data-tl-city="madrid" data-tl-drawer="drawer-edu">
+              <line class="tl-stem" x1="818" y1="106" x2="818" y2="66" />
+              <circle class="tl-dot-ring tl-study-dot" cx="818" cy="112" r="5" />
+              <text class="tl-title" x="818" y="38" text-anchor="middle">Graduation</text>
+              <text class="tl-sub" x="818" y="55" text-anchor="middle">May 2027</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="timeline-legend" aria-label="Timeline legend">
+          <span class="leg-item"><i class="leg-line leg-work"></i>Work</span>
+          <span class="leg-item"><i class="leg-line leg-study"></i>Study</span>
+          <span class="leg-item"><i class="leg-ring leg-club"></i>Club</span>
+          <span class="leg-item"><i class="leg-line leg-now"></i>Now</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Clean Expandable Index (Natural Voice, Zero Fluff) -->
     <section class="index-section" aria-label="Selected story">
       <div class="index-list">
 
-        <article class="index-item">
+        <article class="index-item" id="drawer-ow">
           <button type="button" class="index-trigger" aria-expanded="false">
             <span class="item-main">
               <span class="item-title">Oliver Wyman</span>
@@ -101,7 +206,7 @@
           </div>
         </article>
 
-        <article class="index-item">
+        <article class="index-item" id="drawer-kearney">
           <button type="button" class="index-trigger" aria-expanded="false">
             <span class="item-main">
               <span class="item-title">Kearney</span>
@@ -122,7 +227,7 @@
           </div>
         </article>
 
-        <article class="index-item">
+        <article class="index-item" id="drawer-edu">
           <button type="button" class="index-trigger" aria-expanded="false">
             <span class="item-main">
               <span class="item-title">Madrid, Cologne &amp; Singapore</span>
@@ -143,7 +248,7 @@
           </div>
         </article>
 
-        <article class="index-item">
+        <article class="index-item" id="drawer-club">
           <button type="button" class="index-trigger" aria-expanded="false">
             <span class="item-main">
               <span class="item-title">CUNEF Consulting Club</span>

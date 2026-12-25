@@ -25,9 +25,26 @@
   }
 
   /* ------------------------------------------------------------------
-   * 2. Expandable Index Drawers
+   * 2. Expandable Index Drawers + Timeline Interactivity
    * ------------------------------------------------------------------ */
   var triggers = document.querySelectorAll('.index-trigger');
+
+  function openDrawerById(articleId) {
+    var targetArticle = document.getElementById(articleId);
+    if (!targetArticle) return;
+    var trigger = targetArticle.querySelector('.index-trigger');
+    if (!trigger) return;
+
+    for (var j = 0; j < triggers.length; j++) {
+      triggers[j].setAttribute('aria-expanded', 'false');
+      var sib = triggers[j].nextElementSibling;
+      if (sib) sib.hidden = true;
+    }
+    trigger.setAttribute('aria-expanded', 'true');
+    var drawer = trigger.nextElementSibling;
+    if (drawer) drawer.hidden = false;
+  }
+
   for (var i = 0; i < triggers.length; i++) {
     triggers[i].addEventListener('click', function () {
       var isOpen = this.getAttribute('aria-expanded') === 'true';
@@ -588,12 +605,67 @@
     pointer.down = false;
   });
 
+  // Smooth globe focus target when clicking a timeline milestone
+  var targetLon = null;
+  var targetLat = null;
+  var cityViews = {
+    madrid: { lon: 0.12, lat: 0.42 },
+    cologne: { lon: 0.24, lat: 0.56 },
+    singapore: { lon: 1.62, lat: 0.08 }
+  };
+
+  var tlNodes = document.querySelectorAll('.tl-node[data-tl-drawer]');
+  for (var tn = 0; tn < tlNodes.length; tn++) {
+    (function (node) {
+      function activateMilestone() {
+        var drawerId = node.getAttribute('data-tl-drawer');
+        var cityKey = node.getAttribute('data-tl-city');
+        if (drawerId) {
+          openDrawerById(drawerId);
+          var el = document.getElementById(drawerId);
+          if (el && el.scrollIntoView) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+        if (cityKey && cityViews[cityKey] && mode === 'globe') {
+          targetLon = cityViews[cityKey].lon;
+          targetLat = cityViews[cityKey].lat;
+          velLon = 0;
+        }
+      }
+      node.addEventListener('click', activateMilestone);
+      node.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          activateMilestone();
+        }
+      });
+    })(tlNodes[tn]);
+  }
+
   function loop() {
     if (!reducedMotion) {
-      if (mode === 'globe') drawGlobe();
-      else stepLatent();
+      if (mode === 'globe') {
+        if (targetLon !== null && !pointer.down) {
+          rotLon += (targetLon - rotLon) * 0.08;
+          rotLat += (targetLat - rotLat) * 0.08;
+          if (Math.abs(targetLon - rotLon) < 0.01 && Math.abs(targetLat - rotLat) < 0.01) {
+            targetLon = null;
+            targetLat = null;
+          }
+        }
+        drawGlobe();
+      } else {
+        stepLatent();
+      }
     }
     requestAnimationFrame(loop);
+  }
+
+  // On narrow screens, start the horizontal timeline scrolled to the active right end (2025-2027)
+  var tlScroll = document.querySelector('.timeline-scroll');
+  if (tlScroll && tlScroll.scrollWidth > tlScroll.clientWidth) {
+    tlScroll.scrollLeft = tlScroll.scrollWidth - tlScroll.clientWidth;
   }
 
   window.addEventListener('resize', resize);
