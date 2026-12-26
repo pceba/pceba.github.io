@@ -19,13 +19,13 @@
       var next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       html.setAttribute('data-theme', next);
       syncThemeUI();
-      try { localStorage.setItem('pca-art-theme-v2', next); } catch (e) {}
-      redrawCurrent();
+      try { localStorage.setItem('pca-art-theme-v3', next); } catch (e) {}
+      drawGlobe();
     });
   }
 
   /* ------------------------------------------------------------------
-   * 2. Expandable Index Drawers + Timeline Interactivity
+   * 2. Expandable Story Chapters
    * ------------------------------------------------------------------ */
   var triggers = document.querySelectorAll('.index-trigger');
 
@@ -91,21 +91,17 @@
   }
 
   /* ------------------------------------------------------------------
-   * 4. INTERACTIVE 2-MODE CANVAS (3D Globe with Continents + Latent Field)
+   * 4. INTERACTIVE 3D GLOBE WITH CONTINENTS (Madrid, Cologne & Singapore)
    * ------------------------------------------------------------------ */
   var canvas = document.getElementById('art-canvas');
-  var artTabs = document.querySelectorAll('.art-tab[data-mode]');
-  var captionEl = document.getElementById('art-caption');
   var resetBtn = document.getElementById('art-reset');
+  var cityPills = document.querySelectorAll('.city-pill[data-focus-city]');
 
-  if (!canvas || !canvas.getContext) return;
-  var ctx = canvas.getContext('2d');
+  var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
   var W = 600;
   var H = 400;
   var dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-  var mode = 'globe';
-  var pointer = { x: 0, y: 0, down: false, active: false, lastX: 0, lastY: 0 };
+  var pointer = { down: false, lastX: 0, lastY: 0 };
 
   function palette() {
     var dark = html.getAttribute('data-theme') !== 'light';
@@ -136,9 +132,8 @@
         };
   }
 
-  /* ---- Approximate real-world continent & region outlines [lat, lon] ---- */
   var CONTINENTS = [
-    // Western, Central & Southern Europe (Iberia, France, Italy, Germany, Balkans)
+    // Europe
     [
       [36, -9], [43, -9], [43, -2], [48, -5], [51, 2], [54, 9], [55, 14], [54, 20],
       [60, 29], [66, 38], [60, 44], [50, 42], [45, 38], [41, 29], [37, 23], [40, 19],
@@ -162,7 +157,7 @@
     [
       [-12, 49], [-16, 50], [-25, 47], [-25, 44], [-16, 45], [-12, 49]
     ],
-    // Middle East, Russia, India, China & Mainland SE Asia (incl. Malay Peninsula)
+    // Asia & Middle East
     [
       [41, 29], [42, 41], [47, 45], [56, 46], [66, 44], [71, 70], [73, 105], [69, 142],
       [64, 174], [55, 160], [50, 141], [41, 130], [35, 129], [38, 121], [31, 122],
@@ -204,18 +199,67 @@
     ]
   ];
 
-  // Rotate defaults so Europe, Middle East & Asia (Madrid, Cologne & Singapore) face the viewer cleanly
   var DEFAULT_LON = 0.78;
   var DEFAULT_LAT = 0.16;
   var rotLon = DEFAULT_LON;
   var rotLat = DEFAULT_LAT;
-  var velLon = 0.0022;
+  var velLon = 0.002;
+  var targetLon = null;
+  var targetLat = null;
+  var activeCityKey = null;
+
+  var cityViews = {
+    madrid: { lon: 0.10, lat: 0.34 },
+    cologne: { lon: 0.24, lat: 0.48 },
+    singapore: { lon: 1.56, lat: 0.06 }
+  };
 
   var cities = [
-    { name: 'Madrid', lat: 40.42, lon: -3.70, tone: 'accent', dx: -10, dy: 12, align: 'right' },
-    { name: 'Cologne', lat: 50.94, lon: 6.96, tone: 'gold', dx: 10, dy: -8, align: 'left' },
-    { name: 'Singapore', lat: 1.35, lon: 103.82, tone: 'teal', dx: -10, dy: 14, align: 'right' }
+    { key: 'madrid', name: 'Madrid', lat: 40.42, lon: -3.70, tone: 'accent', dx: -10, dy: 12, align: 'right' },
+    { key: 'cologne', name: 'Cologne', lat: 50.94, lon: 6.96, tone: 'gold', dx: 10, dy: -8, align: 'left' },
+    { key: 'singapore', name: 'Singapore', lat: 1.35, lon: 103.82, tone: 'teal', dx: -10, dy: 14, align: 'right' }
   ];
+
+  function focusCity(cityKey) {
+    if (!cityViews[cityKey]) return;
+    activeCityKey = cityKey;
+    targetLon = cityViews[cityKey].lon;
+    targetLat = cityViews[cityKey].lat;
+    velLon = 0;
+    for (var i = 0; i < cityPills.length; i++) {
+      cityPills[i].classList.toggle('is-active', cityPills[i].getAttribute('data-focus-city') === cityKey);
+    }
+    if (reducedMotion) {
+      rotLon = targetLon;
+      rotLat = targetLat;
+      targetLon = null;
+      targetLat = null;
+      drawGlobe();
+    }
+  }
+
+  for (var cp = 0; cp < cityPills.length; cp++) {
+    cityPills[cp].addEventListener('click', function () {
+      focusCity(this.getAttribute('data-focus-city'));
+    });
+  }
+
+  if (resetBtn) {
+    resetBtn.addEventListener('click', function () {
+      activeCityKey = null;
+      for (var i = 0; i < cityPills.length; i++) cityPills[i].classList.remove('is-active');
+      targetLon = DEFAULT_LON;
+      targetLat = DEFAULT_LAT;
+      velLon = 0.002;
+      if (reducedMotion) {
+        rotLon = DEFAULT_LON;
+        rotLat = DEFAULT_LAT;
+        targetLon = null;
+        targetLat = null;
+        drawGlobe();
+      }
+    });
+  }
 
   function latLonTo3D(latDeg, lonDeg) {
     var lat = (latDeg * Math.PI) / 180;
@@ -238,6 +282,7 @@
   }
 
   function drawGlobe() {
+    if (!ctx) return;
     var p = palette();
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
@@ -246,12 +291,11 @@
     var cy = H * 0.53;
     var R = Math.min(W, H) * 0.38;
 
-    if (!pointer.down && !reducedMotion) {
+    if (!pointer.down && targetLon === null && !reducedMotion) {
       rotLon += velLon;
-      velLon = velLon * 0.96 + 0.0024 * 0.04;
+      velLon = velLon * 0.96 + 0.002 * 0.04;
     }
 
-    // Crisp sphere clip + subtle monochrome shading (no muddy colored glow)
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
@@ -259,7 +303,7 @@
     ctx.fill();
     ctx.clip();
 
-    // Graticule (meridians & parallels)
+    // Graticule
     ctx.strokeStyle = p.grid;
     ctx.lineWidth = 0.8;
     for (var lon = -180; lon < 180; lon += 30) {
@@ -292,7 +336,7 @@
       ctx.stroke();
     }
 
-    // Draw continents with densified edges for smooth spherical projection
+    // Continents
     for (var cIdx = 0; cIdx < CONTINENTS.length; cIdx++) {
       var poly = CONTINENTS[cIdx];
       var projected = [];
@@ -301,12 +345,9 @@
       for (var s = 0; s < poly.length - 1; s++) {
         var a = poly[s];
         var b = poly[s + 1];
-        var steps = 4;
-        for (var st = 0; st < steps; st++) {
-          var u = st / steps;
-          var latI = a[0] + (b[0] - a[0]) * u;
-          var lonI = a[1] + (b[1] - a[1]) * u;
-          var pt3 = project3D(latLonTo3D(latI, lonI), R, cx, cy);
+        for (var st = 0; st < 4; st++) {
+          var u = st / 4;
+          var pt3 = project3D(latLonTo3D(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), R, cx, cy);
           if (pt3.z > 0) visibleCount++;
           projected.push(pt3);
         }
@@ -314,14 +355,12 @@
 
       if (visibleCount < 2) continue;
 
-      // Fill visible front-facing polygon smoothly clamped to horizon
       ctx.beginPath();
       for (var k = 0; k < projected.length; k++) {
         var q = projected[k];
         var px = q.x;
         var py = q.y;
         if (q.z < 0) {
-          // Project back-side vertex onto the sphere horizon edge to keep fill clean
           var vx = px - cx;
           var vy = py - cy;
           var len = Math.sqrt(vx * vx + vy * vy) || 1;
@@ -335,7 +374,6 @@
       ctx.fillStyle = p.landFill;
       ctx.fill();
 
-      // Stroke only front-facing coastline segments
       ctx.beginPath();
       var penDown = false;
       for (var k2 = 0; k2 < projected.length; k2++) {
@@ -354,14 +392,14 @@
 
     ctx.restore();
 
-    // Clean outer rim
+    // Sphere rim
     ctx.beginPath();
     ctx.arc(cx, cy, R, 0, Math.PI * 2);
     ctx.strokeStyle = p.rim;
     ctx.lineWidth = 1.1;
     ctx.stroke();
 
-    // Geodesic arcs from Madrid to Cologne & Singapore
+    // Geodesic arcs
     function drawArc(from, to, color) {
       var vA = latLonTo3D(from.lat, from.lon);
       var vB = latLonTo3D(to.lat, to.lon);
@@ -396,16 +434,17 @@
       if (pt.z < 0.02) continue;
       var alpha = Math.min(1, Math.max(0.35, pt.z * 1.4));
       var col = p[cities[c].tone];
+      var isFocused = activeCityKey === cities[c].key;
 
       ctx.globalAlpha = alpha;
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 7.5, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, isFocused ? 10 : 7.5, 0, Math.PI * 2);
       ctx.strokeStyle = col;
-      ctx.lineWidth = 1.25;
+      ctx.lineWidth = isFocused ? 1.8 : 1.25;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(pt.x, pt.y, 3.6, 0, Math.PI * 2);
+      ctx.arc(pt.x, pt.y, 3.8, 0, Math.PI * 2);
       ctx.fillStyle = col;
       ctx.fill();
 
@@ -418,105 +457,8 @@
     }
   }
 
-  /* ---- MODE B: LATENT FLOW FIELD (Crisp ribbon curves, no muddy backdrop glow) ---- */
-  var particles = [];
-  var flowTime = 0;
-
-  function spawnRibbon() {
-    var x = Math.random() * W;
-    var y = Math.random() * H;
-    return {
-      x: x,
-      y: y,
-      vx: 0,
-      vy: 0,
-      trail: [{ x: x, y: y }],
-      maxLen: 22 + Math.floor(Math.random() * 22),
-      life: 90 + Math.random() * 140,
-      tone: Math.random() < 0.18 ? 'accent' : (Math.random() < 0.25 ? 'gold' : (Math.random() < 0.26 ? 'teal' : 'ink'))
-    };
-  }
-
-  function advanceRibbon(pt) {
-    var angle =
-      Math.sin(pt.x * 0.0052 + flowTime) * Math.PI * 1.15 +
-      Math.cos(pt.y * 0.0058 - flowTime * 0.65) * Math.PI * 0.85;
-
-    pt.vx = pt.vx * 0.72 + Math.cos(angle) * 2.15;
-    pt.vy = pt.vy * 0.72 + Math.sin(angle) * 2.15;
-
-    if (pointer.active) {
-      var dx = pointer.x - pt.x;
-      var dy = pointer.y - pt.y;
-      var dist = Math.sqrt(dx * dx + dy * dy) + 1;
-      if (dist < 175) {
-        var swirl = (1 - dist / 175) * 2.9;
-        pt.vx += (-dy / dist) * swirl + (dx / dist) * swirl * 0.25;
-        pt.vy += (dx / dist) * swirl + (dy / dist) * swirl * 0.25;
-      }
-    }
-
-    pt.x += pt.vx;
-    pt.y += pt.vy;
-    pt.life--;
-    pt.trail.push({ x: pt.x, y: pt.y });
-    if (pt.trail.length > pt.maxLen) pt.trail.shift();
-  }
-
-  function initLatent(paintNow) {
-    particles = [];
-    var count = W < 500 ? 90 : 150;
-    for (var i = 0; i < count; i++) {
-      var r = spawnRibbon();
-      for (var w = 0; w < 26; w++) advanceRibbon(r);
-      particles.push(r);
-    }
-    if (paintNow) stepLatent();
-  }
-
-  function stepLatent() {
-    var p = palette();
-    ctx.fillStyle = p.bg;
-    ctx.fillRect(0, 0, W, H);
-    flowTime += 0.007;
-
-    for (var i = 0; i < particles.length; i++) {
-      var pt = particles[i];
-      advanceRibbon(pt);
-
-      if (pt.trail.length > 2) {
-        var stroke = p.ink;
-        var alpha = 0.22;
-        if (pt.tone === 'accent') { stroke = p.accent; alpha = 0.88; }
-        else if (pt.tone === 'gold') { stroke = p.gold; alpha = 0.64; }
-        else if (pt.tone === 'teal') { stroke = p.teal; alpha = 0.66; }
-
-        ctx.beginPath();
-        ctx.moveTo(pt.trail[0].x, pt.trail[0].y);
-        for (var s = 1; s < pt.trail.length; s++) {
-          ctx.lineTo(pt.trail[s].x, pt.trail[s].y);
-        }
-        ctx.strokeStyle = stroke;
-        ctx.globalAlpha = alpha;
-        ctx.lineCap = 'round';
-        ctx.lineWidth = pt.tone === 'accent' ? 1.85 : 1.15;
-        ctx.stroke();
-      }
-
-      if (pt.life <= 0 || pt.x < -30 || pt.x > W + 30 || pt.y < -30 || pt.y > H + 30) {
-        particles[i] = spawnRibbon();
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
-
-  /* ---- MODE SWITCHING & RESIZE ---- */
-  function redrawCurrent() {
-    if (mode === 'globe') drawGlobe();
-    else stepLatent();
-  }
-
   function resize() {
+    if (!canvas || !ctx) return;
     var rect = canvas.getBoundingClientRect();
     if (rect.width < 10) return;
     W = rect.width;
@@ -524,148 +466,156 @@
     canvas.width = Math.floor(W * dpr);
     canvas.height = Math.floor(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (mode === 'latent') initLatent(true);
-    else drawGlobe();
+    drawGlobe();
   }
 
-  function setMode(nextMode) {
-    mode = nextMode;
-    for (var i = 0; i < artTabs.length; i++) {
-      var on = artTabs[i].getAttribute('data-mode') === nextMode;
-      artTabs[i].classList.toggle('is-active', on);
-      artTabs[i].setAttribute('aria-selected', String(on));
-    }
-    if (captionEl) {
-      captionEl.textContent = nextMode === 'globe'
-        ? 'Drag to spin \u2014 Madrid, Cologne & Singapore'
-        : 'Drag to bend the flow field';
-    }
-    if (nextMode === 'latent') initLatent(true);
-    else drawGlobe();
-  }
-
-  for (var m = 0; m < artTabs.length; m++) {
-    artTabs[m].addEventListener('click', function () {
-      setMode(this.getAttribute('data-mode'));
+  if (canvas) {
+    canvas.addEventListener('pointerdown', function (e) {
+      var rect = canvas.getBoundingClientRect();
+      pointer.down = true;
+      pointer.lastX = e.clientX - rect.left;
+      pointer.lastY = e.clientY - rect.top;
+      targetLon = null;
+      targetLat = null;
     });
-  }
 
-  if (resetBtn) {
-    resetBtn.addEventListener('click', function () {
-      if (mode === 'globe') {
-        rotLon = DEFAULT_LON;
-        rotLat = DEFAULT_LAT;
-        velLon = 0.0024;
-        drawGlobe();
-      } else {
-        initLatent(true);
-      }
-    });
-  }
-
-  /* ---- POINTER / TOUCH INTERACTION ---- */
-  function getPos(e) {
-    var rect = canvas.getBoundingClientRect();
-    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
-  }
-
-  canvas.addEventListener('pointerdown', function (e) {
-    var pos = getPos(e);
-    pointer.down = true;
-    pointer.active = true;
-    pointer.x = pos.x;
-    pointer.y = pos.y;
-    pointer.lastX = pos.x;
-    pointer.lastY = pos.y;
-  });
-
-  canvas.addEventListener('pointermove', function (e) {
-    var pos = getPos(e);
-    pointer.active = true;
-    if (mode === 'globe' && pointer.down) {
-      var dx = pos.x - pointer.lastX;
-      var dy = pos.y - pointer.lastY;
+    canvas.addEventListener('pointermove', function (e) {
+      if (!pointer.down) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = e.clientX - rect.left;
+      var y = e.clientY - rect.top;
+      var dx = x - pointer.lastX;
+      var dy = y - pointer.lastY;
       rotLon += dx * 0.008;
       rotLat = Math.max(-1.05, Math.min(1.05, rotLat + dy * 0.008));
       velLon = dx * 0.003;
+      pointer.lastX = x;
+      pointer.lastY = y;
       drawGlobe();
+    });
+
+    window.addEventListener('pointerup', function () {
+      pointer.down = false;
+    });
+
+    canvas.addEventListener('pointerleave', function () {
+      pointer.down = false;
+    });
+  }
+
+  /* ------------------------------------------------------------------
+   * 5. ALIVE TIMELINE: Progress Beam, Spotlight, Play Journey & Globe Sync
+   * ------------------------------------------------------------------ */
+  var tlNodes = document.querySelectorAll('.tl-node[data-tl-index]');
+  var tlProgress = document.getElementById('tl-progress');
+  var tlSpotlight = document.getElementById('tl-spotlight');
+  var tlScroll = document.getElementById('timeline-scroll');
+  var playBtn = document.getElementById('tl-play');
+  var playLabel = document.getElementById('tl-play-label');
+  var playTimer = null;
+  var playIndex = 0;
+
+  function setActiveMilestone(node, shouldOpenDrawer) {
+    if (!node) return;
+    for (var k = 0; k < tlNodes.length; k++) {
+      tlNodes[k].classList.toggle('is-active', tlNodes[k] === node);
     }
-    pointer.x = pos.x;
-    pointer.y = pos.y;
-    pointer.lastX = pos.x;
-    pointer.lastY = pos.y;
-  });
 
-  window.addEventListener('pointerup', function () {
-    pointer.down = false;
-  });
+    var x = node.getAttribute('data-tl-x');
+    if (tlProgress && x) {
+      tlProgress.setAttribute('x2', x);
+    }
 
-  canvas.addEventListener('pointerleave', function () {
-    pointer.active = false;
-    pointer.down = false;
-  });
+    var note = node.getAttribute('data-tl-note');
+    if (tlSpotlight && note) {
+      tlSpotlight.textContent = note;
+    }
 
-  // Smooth globe focus target when clicking a timeline milestone
-  var targetLon = null;
-  var targetLat = null;
-  var cityViews = {
-    madrid: { lon: 0.12, lat: 0.42 },
-    cologne: { lon: 0.24, lat: 0.56 },
-    singapore: { lon: 1.62, lat: 0.08 }
-  };
+    var city = node.getAttribute('data-tl-city');
+    if (city) {
+      focusCity(city);
+    }
 
-  var tlNodes = document.querySelectorAll('.tl-node[data-tl-drawer]');
+    // Keep active node nicely scrolled in view on mobile
+    if (tlScroll && x && tlScroll.scrollWidth > tlScroll.clientWidth) {
+      var ratio = parseFloat(x) / 920;
+      var targetScroll = Math.max(0, ratio * tlScroll.scrollWidth - tlScroll.clientWidth * 0.5);
+      tlScroll.scrollTo({ left: targetScroll, behavior: 'smooth' });
+    }
+
+    if (shouldOpenDrawer) {
+      var drawerId = node.getAttribute('data-tl-drawer');
+      if (drawerId) {
+        openDrawerById(drawerId);
+      }
+    }
+  }
+
+  function stopJourney() {
+    if (playTimer) {
+      clearInterval(playTimer);
+      playTimer = null;
+    }
+    if (playBtn) playBtn.setAttribute('aria-pressed', 'false');
+    if (playLabel) playLabel.textContent = 'Play journey';
+  }
+
+  if (playBtn && tlNodes.length > 0) {
+    playBtn.addEventListener('click', function () {
+      if (playTimer) {
+        stopJourney();
+        return;
+      }
+      playIndex = 0;
+      playBtn.setAttribute('aria-pressed', 'true');
+      if (playLabel) playLabel.textContent = 'Playing';
+      setActiveMilestone(tlNodes[0], false);
+
+      playTimer = setInterval(function () {
+        playIndex++;
+        if (playIndex >= tlNodes.length) {
+          stopJourney();
+          return;
+        }
+        setActiveMilestone(tlNodes[playIndex], false);
+      }, 2200);
+    });
+  }
+
   for (var tn = 0; tn < tlNodes.length; tn++) {
     (function (node) {
-      function activateMilestone() {
-        var drawerId = node.getAttribute('data-tl-drawer');
-        var cityKey = node.getAttribute('data-tl-city');
-        if (drawerId) {
-          openDrawerById(drawerId);
-          var el = document.getElementById(drawerId);
-          if (el && el.scrollIntoView) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        }
-        if (cityKey && cityViews[cityKey] && mode === 'globe') {
-          targetLon = cityViews[cityKey].lon;
-          targetLat = cityViews[cityKey].lat;
-          velLon = 0;
-        }
-      }
-      node.addEventListener('click', activateMilestone);
+      node.addEventListener('click', function () {
+        stopJourney();
+        setActiveMilestone(node, true);
+      });
       node.addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          activateMilestone();
+          stopJourney();
+          setActiveMilestone(node, true);
         }
       });
     })(tlNodes[tn]);
   }
 
-  function loop() {
-    if (!reducedMotion) {
-      if (mode === 'globe') {
-        if (targetLon !== null && !pointer.down) {
-          rotLon += (targetLon - rotLon) * 0.08;
-          rotLat += (targetLat - rotLat) * 0.08;
-          if (Math.abs(targetLon - rotLon) < 0.01 && Math.abs(targetLat - rotLat) < 0.01) {
-            targetLon = null;
-            targetLat = null;
-          }
-        }
-        drawGlobe();
-      } else {
-        stepLatent();
-      }
-    }
-    requestAnimationFrame(loop);
-  }
-
   // On narrow screens, start the horizontal timeline scrolled to the active right end (2025-2027)
-  var tlScroll = document.querySelector('.timeline-scroll');
   if (tlScroll && tlScroll.scrollWidth > tlScroll.clientWidth) {
     tlScroll.scrollLeft = tlScroll.scrollWidth - tlScroll.clientWidth;
+  }
+
+  function loop() {
+    if (!reducedMotion && ctx) {
+      if (targetLon !== null && !pointer.down) {
+        rotLon += (targetLon - rotLon) * 0.08;
+        rotLat += (targetLat - rotLat) * 0.08;
+        if (Math.abs(targetLon - rotLon) < 0.008 && Math.abs(targetLat - rotLat) < 0.008) {
+          targetLon = null;
+          targetLat = null;
+        }
+      }
+      drawGlobe();
+    }
+    requestAnimationFrame(loop);
   }
 
   window.addEventListener('resize', resize);
