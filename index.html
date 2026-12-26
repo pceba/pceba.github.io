@@ -207,11 +207,26 @@
     <section id="projects" class="projects-section" aria-label="Selected projects">
       <div class="section-bar">
         <h2>Things I&rsquo;ve built</h2>
-        <span class="section-note">Side projects across voice AI, mobile apps, and web</span>
+        <span class="section-note">Flagship products across web, voice AI, and mobile</span>
       </div>
 
-      <div class="projects-grid">
-        <!-- 1. NBA Morning Voice Agent -->
+      <div class="projects-grid projects-grid-3">
+        <!-- 1. Path -->
+        <article class="project-card">
+          <div class="project-top">
+            <div class="project-icon icon-img">
+              <img src="assets/logos/path-logo.svg" alt="Path logo" width="36" height="36">
+            </div>
+            <a class="project-link" href="https://pathcareers.app" target="_blank" rel="noopener noreferrer">pathcareers.app &#8599;</a>
+          </div>
+          <h3>Path</h3>
+          <p>
+            Free career guide in Spanish for university students in Spain: verified industry guides (300+ cited claims), official job APIs, and on-device Rust/WASM CV matching.
+          </p>
+          <span class="project-stack">Next.js 16 &middot; TypeScript &middot; Rust/WASM &middot; Supabase</span>
+        </article>
+
+        <!-- 2. Daimiel -->
         <article class="project-card">
           <div class="project-top">
             <div class="project-icon icon-nba" aria-hidden="true">
@@ -220,16 +235,16 @@
                 <path d="M5 18h26M18 5v26M9.5 8.5c4.5 5 4.5 14 0 19M26.5 8.5c-4.5 5-4.5 14 0 19"></path>
               </svg>
             </div>
-            <a class="project-link" href="https://github.com/pceba/nba-agent" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
+            <a class="project-link" href="https://github.com/pceba/Daimiel" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
           </div>
-          <h3>NBA Morning Voice Agent</h3>
+          <h3>Daimiel</h3>
           <p>
-            Real-time streaming voice agent on a $0 stack combining live ESPN NBA data, DuckDB analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 102 automated tests.
+            Real-time NBA morning voice agent &amp; analytical studio: live ESPN ETL, DuckDB SQL analytics, Hybrid RAG, barge-in, numeric grounding verifier &amp; 37&times;4 reproducible evals ($0 stack).
           </p>
-          <span class="project-stack">Python, FastAPI, DuckDB, WebSockets, Hybrid RAG</span>
+          <span class="project-stack">Python &middot; FastAPI &middot; DuckDB &middot; Hybrid RAG &middot; WebSockets</span>
         </article>
 
-        <!-- 2. Beacon -->
+        <!-- 3. Beacon -->
         <article class="project-card">
           <div class="project-top">
             <div class="project-icon icon-img">
@@ -239,44 +254,52 @@
           </div>
           <h3>Beacon</h3>
           <p>
-            Personal Android and web app unifying habits, workouts with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, backed by an AI assistant and a remote Claude MCP server.
+            Personal OS for Android &amp; Web covering habits, live workout tracking, nutrition scanning, calendar &amp; Notion-style projects, with Push-to-Talk voice AI and a remote Claude MCP connector.
           </p>
-          <span class="project-stack">React Native (Expo), TypeScript, Supabase, MCP</span>
+          <span class="project-stack">TypeScript &middot; React Native &middot; Expo &middot; Supabase &middot; MCP</span>
         </article>
+      </div>
 
-        <!-- 3. Path -->
-        <article class="project-card">
-          <div class="project-top">
-            <div class="project-icon icon-img">
-              <img src="assets/logos/path-logo.svg" alt="Path logo" width="36" height="36">
-            </div>
-            <span class="project-badge">Pre-launch</span>
-          </div>
-          <h3>Path</h3>
-          <p>
-            Free career guide in Spanish for university students targeting consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship, featuring cited guides and an on-device Rust/WebAssembly CV matcher.
-          </p>
-          <span class="project-stack">Next.js 16, TypeScript, Rust / WASM, Supabase</span>
-        </article>
+      <div class="projects-subhead">
+        <span class="projects-sublabel">Academic ML &amp; AI &mdash; CUNEF</span>
+      </div>
 
-        <!-- 4. Agents Lab -->
-        <article class="project-card">
+      <div class="projects-grid">
+        <!-- Academic 1. Planetarian Exploration Simulation -->
+        <article class="project-card project-card-compact">
           <div class="project-top">
-            <div class="project-icon icon-lab" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="9" cy="18" r="3.5"></circle>
-                <circle cx="27" cy="10" r="3.5"></circle>
-                <circle cx="27" cy="26" r="3.5"></circle>
-                <path d="M12.2 16.5L23.8 11.5M12.2 19.5L23.8 24.5"></path>
+            <div class="project-icon icon-academic" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="18" cy="18" r="7"></circle>
+                <ellipse cx="18" cy="18" rx="14" ry="5.5" transform="rotate(-24 18 18)"></ellipse>
               </svg>
             </div>
-            <a class="project-link" href="https://github.com/pceba/agents-lab" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
+            <a class="project-link" href="https://github.com/pceba/Planetarian-Exploration-Simulation" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
           </div>
-          <h3>Agents Lab</h3>
+          <h3>Planetarian Exploration Simulation</h3>
           <p>
-            Zero-cost local LLM engineering sandbox running on Ollama to test evaluation harnesses, latency and quality metrics, MCP servers, and system design patterns without paid API dependencies.
+            Discrete-event simulation in SimPy of autonomous planetary exploration rovers comparing Dijkstra + DFS against Particle Swarm Optimization (PSO).
           </p>
-          <span class="project-stack">Python, Ollama, Evals, MCP</span>
+          <span class="project-stack">Python &middot; SimPy &middot; Dijkstra/DFS &middot; PSO</span>
+        </article>
+
+        <!-- Academic 2. Credit Approval Prediction -->
+        <article class="project-card project-card-compact">
+          <div class="project-top">
+            <div class="project-icon icon-academic" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M7 27h22"></path>
+                <path d="M10 22l5-6 5 3 6-9"></path>
+                <circle cx="26" cy="10" r="2"></circle>
+              </svg>
+            </div>
+            <a class="project-link" href="https://github.com/pceba/Credit-Approval-Prediction" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
+          </div>
+          <h3>Credit Approval Prediction</h3>
+          <p>
+            Machine learning benchmark comparing L1-regularised Logistic Regression in Keras against XGBoost on the UCI Credit Approval dataset.
+          </p>
+          <span class="project-stack">Python &middot; Keras &middot; XGBoost &middot; Scikit-learn</span>
         </article>
       </div>
     </section>
@@ -444,7 +467,7 @@
           </button>
           <div class="index-drawer" hidden>
             <p>
-              <strong>Basketball &amp; the NBA:</strong> Hoops is a huge part of my life. I have played competitive federated basketball and served as team captain for 4 seasons, and I follow the NBA closely, from playoff schemes and roster construction to late-night games. It is also the reason I built my own NBA Morning Voice Agent.
+              <strong>Basketball &amp; the NBA:</strong> Hoops is a huge part of my life. I have played competitive federated basketball and served as team captain for 4 seasons, and I follow the NBA closely, from playoff schemes and roster construction to late-night games. It is also the reason I built Daimiel, my own NBA morning voice agent.
             </p>
             <p>
               <strong>Beyond the court:</strong> I enjoy following global economics and personal investing, getting outdoors in nature, and spending time with friends. I have also tutored high-school students one-on-one for Spain&rsquo;s EVAU exams over three years (all passed and improved their grades) and volunteered visiting elderly residents in nursing homes.
