@@ -33,65 +33,67 @@ export const FRAMED_PHOTOS = [
 ];
 
 /**
- * Projects grouped by tab.
- * Shape: [{ tab, projects: [{ name, subtitle, description, stack, logo, url, urlLabel, photos }] }]
+ * Featured projects.
+ * Shape: [{ id, name, subtitle, description, highlights, stack, logo, url, urlLabel, ctaLabel, photos }]
  */
 export const PROJECTS_DATA = [
   {
-    tab: 'GitHub',
-    projects: [
-      {
-        name: 'Path',
-        subtitle: 'Free career guide in Spanish for university students',
-        description:
-          'Free career guide in Spanish for university students in Spain targeting consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship. Features verified industry guides (300+ cited claims), official job APIs, and an on-device Rust/WebAssembly CV matcher.',
-        stack: ['Next.js 16', 'TypeScript', 'Rust / WASM', 'Supabase'],
-        logo: 'assets/logos/path-logo.svg',
-        url: 'https://pathcareers.app',
-        urlLabel: 'pathcareers.app ↗',
-        photos: [],
-      },
-      {
-        name: 'Daimiel',
-        subtitle: 'Real-time NBA morning voice agent & analytics studio',
-        description:
-          'Real-time streaming NBA voice agent on a $0 stack combining live ESPN ETL, DuckDB SQL analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 37×4 reproducible evals.',
-        stack: ['Python', 'FastAPI', 'DuckDB', 'Hybrid RAG', 'WebSockets'],
-        logo: 'assets/logos/daimiel-logo.png',
-        url: 'https://github.com/pceba/nba-agent',
-        urlLabel: 'GitHub ↗',
-        photos: [],
-      },
-      {
-        name: 'Beacon',
-        subtitle: 'Personal OS for Android & Web with voice AI',
-        description:
-          'Personal OS for Android and Web unifying habits, live workout tracking with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, backed by Push-to-Talk voice AI and a remote Claude MCP connector.',
-        stack: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'MCP'],
-        logo: 'assets/logos/beacon-logo.png',
-        url: 'https://github.com/pceba/Beacon',
-        urlLabel: 'GitHub ↗',
-        photos: [],
-      },
-    ],
+    id: 'path',
+    name: 'Path',
+    subtitle: 'Free career guide in Spanish for university students',
+    description:
+      'Free career guide in Spanish for university students in Spain targeting consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship. Features verified industry guides (300+ cited claims), official job APIs, and an on-device Rust/WebAssembly CV matcher.',
+    highlights: ['300+ cited claims', 'Rust & WASM matcher', 'Spanish uni guide'],
+    stack: ['Next.js 16', 'TypeScript', 'Rust / WASM', 'Supabase'],
+    logo: 'assets/logos/path-logo.svg',
+    url: 'https://pathcareers.app',
+    urlLabel: 'pathcareers.app ↗',
+    ctaLabel: 'Open pathcareers.app',
+    photos: [],
   },
   {
-    tab: 'Club',
-    projects: [
-      {
-        name: 'CUNEF Consulting Club',
-        subtitle: 'Founder & President · 400+ members',
-        description:
-          'Founded in September 2025 so students at CUNEF could discover strategy consulting early enough to prepare properly. Today the community has grown past 400+ members with firm office visits, alumni round-tables, a case-framework library, and interview practice groups.',
-        stack: ['Strategy Consulting', '400+ Members', 'Madrid', 'Founded 2025'],
-        logo: 'assets/logos/cunef.png',
-        url: null,
-        urlLabel: null,
-        photos: [
-          { src: 'assets/img/club-executive-panel.jpg', caption: 'Alumni consultants round-table' },
-          { src: 'assets/img/club-intro-session.jpg', caption: 'Introductory session at CUNEF' },
-        ],
-      },
+    id: 'daimiel',
+    name: 'Daimiel',
+    subtitle: 'Real-time NBA morning voice agent & analytics studio',
+    description:
+      'Real-time streaming NBA voice agent on a $0 stack combining live ESPN ETL, DuckDB SQL analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 37×4 reproducible evals.',
+    highlights: ['$0 full stack', '37x4 evals', 'Live ESPN + DuckDB'],
+    stack: ['Python', 'FastAPI', 'DuckDB', 'Hybrid RAG', 'WebSockets'],
+    logo: 'assets/logos/daimiel-logo.png',
+    url: 'https://github.com/pceba/nba-agent',
+    urlLabel: 'GitHub ↗',
+    ctaLabel: 'Explore on GitHub',
+    photos: [],
+  },
+  {
+    id: 'beacon',
+    name: 'Beacon',
+    subtitle: 'Personal OS for Android & Web with voice AI',
+    description:
+      'Personal OS for Android and Web unifying habits, live workout tracking with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, backed by Push-to-Talk voice AI and a remote Claude MCP connector.',
+    highlights: ['Android & Web', 'Push-to-Talk AI', 'Remote Claude MCP'],
+    stack: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'MCP'],
+    logo: 'assets/logos/beacon-logo.png',
+    url: 'https://github.com/pceba/Beacon',
+    urlLabel: 'GitHub ↗',
+    ctaLabel: 'Explore on GitHub',
+    photos: [],
+  },
+  {
+    id: 'club',
+    name: 'CUNEF Consulting Club',
+    subtitle: 'Student-led strategy consulting community at CUNEF',
+    description:
+      'Founded in September 2025 so students at CUNEF could discover strategy consulting early enough to prepare properly. Today the community has grown past 400+ members with firm office visits, alumni round-tables, a case-framework library, and interview practice groups.',
+    highlights: ['Founder & President', '400+ members', 'Founded 2025'],
+    stack: ['Strategy Consulting', 'Firm Visits', 'Alumni Panels', 'Case Prep'],
+    logo: 'assets/logos/cunef.png',
+    url: null,
+    urlLabel: null,
+    ctaLabel: null,
+    photos: [
+      { src: 'assets/img/club-executive-panel.jpg', caption: 'Alumni consultants round-table' },
+      { src: 'assets/img/club-intro-session.jpg', caption: 'Introductory session at CUNEF' },
     ],
   },
 ];
@@ -111,7 +113,7 @@ export const STORY_DATA = {
     {
       year: '2024',
       title: 'CBS Cologne',
-      subtitle: 'Exchange semester · 91/100',
+      subtitle: 'Exchange semester (91/100)',
     },
     {
       year: '2025',
@@ -131,12 +133,12 @@ export const STORY_DATA = {
     {
       year: '2026',
       title: 'SMU Singapore',
-      subtitle: 'Exchange semester · Fall 2026',
+      subtitle: 'Exchange semester (Fall 2026)',
     },
     {
       year: '2027',
       title: 'Graduation',
-      subtitle: 'May 2027 · CS thesis in ML/AI/Neural Networks',
+      subtitle: 'May 2027, CS thesis in ML/AI/Neural Networks',
     },
   ],
 

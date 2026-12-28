@@ -573,7 +573,7 @@ export function createRoomTextures() {
     g.fillText('PC', 512, 530);
     g.font = 'italic 40px Georgia';
     g.fillStyle = '#d9a748';
-    g.fillText('Est. 2002 \u00b7 Madrid', 512, 700);
+    g.fillText('Est. 2002 / Madrid', 512, 700);
   });
 
   return {

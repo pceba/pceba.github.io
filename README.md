@@ -1,6 +1,6 @@
 # pceba.github.io
 
-Personal website and interactive 3D portfolio of **Pablo Ceballos Arenas** — The Locker Room:
+Personal website and interactive 3D portfolio of **Pablo Ceballos Arenas** : The Locker Room:
 
 **https://pceba.github.io/**
 
@@ -36,9 +36,9 @@ The photos in the room are driven entirely by `src/data.js`:
    { src: 'assets/photos/madrid.jpg', fallbackKind: 'madrid', caption: "Madrid '22" },
    ```
 
-   - `src` — path to your image, relative to the site root.
-   - `caption` — short label shown for the photo.
-   - `fallbackKind` — placeholder style used if the image fails to load (`madrid`, `court`, `koln`, `arena`, `singapore`, `team`, …).
+   - `src` : path to your image, relative to the site root.
+   - `caption` : short label shown for the photo.
+   - `fallbackKind` : placeholder style used if the image fails to load (`madrid`, `court`, `koln`, `arena`, `singapore`, `team`, …).
 
 Keep **5–8 hanging photos** so the garland stays balanced. Project and education photos shown inside the panel come from `PROJECTS_DATA` and `STORY_DATA` in the same file.
 

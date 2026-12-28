@@ -2,7 +2,7 @@
  * Locker panel overlay for the Locker Room portfolio.
  *
  * Renders the "Projects" (Locker 02) and "My Story" (Locker 03) sections
- * inside a single container element, with a built-in photo lightbox.
+ * inside a single full-width vertical container, with a built-in photo lightbox.
  *
  * Usage:
  *   const panel = createPanel(document.getElementById('panel'), {
@@ -55,73 +55,163 @@ function normalizePhoto(photo) {
   };
 }
 
-/** Normalize a pill / list item that may be a string or `{ label, value }`. */
+/** Normalize a list item that may be a string or `{ label, value }`. */
 function itemLabel(item) {
   if (item == null) return '';
   if (typeof item === 'string' || typeof item === 'number') return String(item);
   if (typeof item === 'object') {
     const name = item.name ?? item.label ?? item.title ?? '';
     const detail = item.detail ?? item.level ?? item.value ?? '';
-    return detail ? `${name} — ${detail}` : String(name);
+    return detail ? `${name}: ${detail}` : String(name);
   }
   return String(item);
 }
 
-/** PROJECTS_DATA may be an array of groups or an object keyed by tab name. */
-function projectGroups() {
+/** Join non-empty strings with a clean typographic slash separator. */
+function joinSlash(items) {
+  return items
+    .map((item) => String(item ?? '').trim())
+    .filter(Boolean)
+    .map(esc)
+    .join(' <span class="sep">/</span> ');
+}
+
+/**
+ * Flatten PROJECTS_DATA safely whether it is a flat array of projects,
+ * a legacy array of `{ tab, projects }` groups, or an object keyed by tab.
+ */
+function allProjects() {
   if (Array.isArray(PROJECTS_DATA)) {
-    return PROJECTS_DATA.map((group, index) => ({
-      tab: String(group?.tab ?? group?.id ?? group?.name ?? `Tab ${index + 1}`),
-      projects: asArray(group?.projects ?? group?.items),
-    }));
+    const list = [];
+    for (const entry of PROJECTS_DATA) {
+      if (!entry || typeof entry !== 'object') continue;
+      if (Array.isArray(entry.projects)) {
+        list.push(...entry.projects);
+      } else if (Array.isArray(entry.items)) {
+        list.push(...entry.items);
+      } else {
+        list.push(entry);
+      }
+    }
+    return list.filter((item) => item && typeof item === 'object');
   }
   if (PROJECTS_DATA && typeof PROJECTS_DATA === 'object') {
-    return Object.entries(PROJECTS_DATA).map(([tab, projects]) => ({
-      tab,
-      projects: asArray(projects),
-    }));
+    return Object.values(PROJECTS_DATA)
+      .flatMap((group) => asArray(group))
+      .filter((item) => item && typeof item === 'object');
   }
   return [];
 }
 
 /* -------------------------------------------------------------------------- */
-/* Section renderers                                                          */
+/* Projects renderer                                                          */
 /* -------------------------------------------------------------------------- */
 
-function renderProject(project) {
+const PROJECT_HIGHLIGHTS_DEFAULTS = {
+  path: ['300+ cited claims', 'Rust / WASM matcher', 'Spanish uni guide'],
+  daimiel: ['$0 full stack', '37x4 evals', 'Live ESPN + DuckDB'],
+  beacon: ['Android + Web', 'Push-to-Talk AI', 'Remote Claude MCP'],
+  club: ['400+ members', 'Founded Sep 2025', 'Madrid'],
+};
+
+function projectId(project) {
+  const raw = String(project?.id ?? project?.slug ?? project?.name ?? project?.title ?? '')
+    .trim()
+    .toLowerCase();
+  const slug = raw.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  if (!project?.id && slug.includes('club')) return 'club';
+  return slug;
+}
+
+function renderStageFx(id) {
+  if (id === 'path') {
+    return `<div class="proj-stage-fx fx-compass" aria-hidden="true">
+      <svg class="fx-compass-svg" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle class="fx-compass-ring fx-compass-ring--outer" cx="110" cy="110" r="96" stroke="currentColor" stroke-width="1" stroke-dasharray="3 5" />
+        <circle class="fx-compass-ring fx-compass-ring--mid" cx="110" cy="110" r="74" stroke="currentColor" stroke-width="1" />
+        <circle class="fx-compass-ring fx-compass-ring--inner" cx="110" cy="110" r="52" stroke="currentColor" stroke-width="0.75" stroke-dasharray="2 4" />
+        <line x1="110" y1="6" x2="110" y2="24" stroke="currentColor" stroke-width="1.5" />
+        <line x1="110" y1="196" x2="110" y2="214" stroke="currentColor" stroke-width="1.5" />
+        <line x1="6" y1="110" x2="24" y2="110" stroke="currentColor" stroke-width="1.5" />
+        <line x1="196" y1="110" x2="214" y2="110" stroke="currentColor" stroke-width="1.5" />
+        <line x1="37" y1="37" x2="47" y2="47" stroke="currentColor" stroke-width="1" />
+        <line x1="173" y1="37" x2="183" y2="47" stroke="currentColor" stroke-width="1" />
+        <line x1="37" y1="183" x2="47" y2="173" stroke="currentColor" stroke-width="1" />
+        <line x1="173" y1="183" x2="183" y2="173" stroke="currentColor" stroke-width="1" />
+        <text x="110" y="34" text-anchor="middle" fill="currentColor" font-size="9" font-weight="600" letter-spacing="1">N</text>
+        <text x="110" y="191" text-anchor="middle" fill="currentColor" font-size="9" font-weight="600" letter-spacing="1">S</text>
+        <text x="188" y="113" text-anchor="middle" fill="currentColor" font-size="9" font-weight="600" letter-spacing="1">E</text>
+        <text x="32" y="113" text-anchor="middle" fill="currentColor" font-size="9" font-weight="600" letter-spacing="1">W</text>
+      </svg>
+    </div>`;
+  }
+  if (id === 'daimiel') {
+    return `<div class="proj-stage-fx fx-eq" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>`;
+  }
+  if (id === 'beacon') {
+    return `<div class="proj-stage-fx fx-radar" aria-hidden="true">
+      <span class="fx-radar-ring"></span>
+      <span class="fx-radar-ring"></span>
+      <span class="fx-radar-ring"></span>
+      <span class="fx-radar-orbit"><span class="fx-radar-dot"></span></span>
+    </div>`;
+  }
+  if (id === 'club') {
+    return `<div class="proj-stage-fx fx-club" aria-hidden="true">
+      <svg class="fx-club-svg" viewBox="0 0 280 180" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <line x1="-20" y1="180" x2="160" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="20" y1="180" x2="200" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="60" y1="180" x2="240" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="100" y1="180" x2="280" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="140" y1="180" x2="320" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="120" y1="180" x2="-60" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="180" y1="180" x2="0" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="240" y1="180" x2="60" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <line x1="300" y1="180" x2="120" y2="0" stroke="currentColor" stroke-width="0.75" />
+        <rect x="44" y="24" width="192" height="132" stroke="currentColor" stroke-width="0.75" stroke-dasharray="3 5" />
+      </svg>
+    </div>`;
+  }
+  return '<div class="proj-stage-fx" aria-hidden="true"></div>';
+}
+
+function renderFeaturedProject(project, idx) {
   const p = project && typeof project === 'object' ? project : {};
+  const id = projectId(p);
   const name = String(p.name ?? p.title ?? '');
   const subtitle = String(p.subtitle ?? p.sub ?? '');
   const description = String(p.description ?? p.desc ?? '');
   const logo = safeUrl(p.logo);
   const url = safeUrl(p.url ?? p.link ?? p.href ?? '');
-  const urlLabel = String(p.urlLabel ?? p.linkLabel ?? 'Visit ↗');
+  const ctaLabel = String(p.ctaLabel ?? p.urlLabel ?? p.linkLabel ?? 'Explore')
+    .replace(/\s*\u2197\s*$/, '')
+    .trim();
+
+  const rawHighlights = asArray(p.highlights).map(itemLabel).filter(Boolean);
+  const highlights = rawHighlights.length
+    ? rawHighlights
+    : asArray(PROJECT_HIGHLIGHTS_DEFAULTS[id]);
   const stack = asArray(p.stack ?? p.tags).map(itemLabel).filter(Boolean);
   const photos = asArray(p.photos ?? p.images ?? p.gallery)
     .map(normalizePhoto)
     .filter((photo) => photo.src);
 
-  const logoHtml = logo
-    ? `<img class="proj-logo" src="${esc(logo)}" alt="${esc(name)} logo" loading="lazy" decoding="async">`
-    : '';
+  const stageHtml = `<div class="proj-stage">
+    <div class="proj-stage-glare" aria-hidden="true"></div>
+    ${renderStageFx(id)}
+    <div class="proj-emblem">
+      ${
+        logo
+          ? `<img class="proj-emblem-img" src="${esc(logo)}" alt="${esc(name)} logo" loading="lazy" decoding="async">`
+          : ''
+      }
+    </div>
+  </div>`;
 
-  const headHtml = `
-    <div class="proj-head">
-      ${logoHtml}
-      <div class="proj-titles">
-        <h3 class="proj-name">${esc(name)}</h3>
-        ${subtitle ? `<div class="proj-sub">${esc(subtitle)}</div>` : ''}
-      </div>
-    </div>`;
-
-  const descHtml = description ? `<p class="proj-desc">${esc(description)}</p>` : '';
-
-  const stackHtml = stack.length
-    ? `<div class="stack-pills">${stack.map((tag) => `<span class="pill">${esc(tag)}</span>`).join('')}</div>`
-    : '';
-
-  const linkHtml = url
-    ? `<a class="proj-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(urlLabel)}</a>`
+  const metricsHtml = highlights.length
+    ? `<p class="proj-metrics">${joinSlash(highlights)}</p>`
     : '';
 
   const stripHtml = photos.length
@@ -135,36 +225,54 @@ function renderProject(project) {
         .join('')}</div>`
     : '';
 
-  return `<article class="proj-card">
-    ${headHtml}
-    ${descHtml}
-    ${stackHtml}
-    ${linkHtml}
-    ${stripHtml}
+  const stackHtml = stack.length
+    ? `<p class="proj-stack">${joinSlash(stack)}</p>`
+    : '';
+
+  const ctaHtml = url
+    ? `<a class="proj-cta" href="${esc(url)}" target="_blank" rel="noopener noreferrer"><span class="proj-cta-label">${esc(ctaLabel)}</span><span class="proj-cta-arrow" aria-hidden="true">&#8599;</span></a>`
+    : '';
+
+  return `<article class="proj-card proj-card--featured" data-project="${esc(id)}" data-proj-index="${idx}" tabindex="0" role="listitem">
+    ${stageHtml}
+    <div class="proj-body">
+      <h3 class="proj-name">${esc(name)}</h3>
+      ${subtitle ? `<p class="proj-sub">${esc(subtitle)}</p>` : ''}
+      ${metricsHtml}
+      ${description ? `<p class="proj-desc">${esc(description)}</p>` : ''}
+      ${stripHtml}
+      ${stackHtml}
+      ${ctaHtml}
+    </div>
   </article>`;
 }
 
-function renderProjects(projects) {
+function renderProjects() {
+  const projects = allProjects();
   if (!projects.length) return '<p class="panel-empty">Projects coming soon.</p>';
-  return `<div class="proj-list">${projects.map(renderProject).join('')}</div>`;
+  return `<div class="proj-showcase" role="list">${projects
+    .map((project, idx) => renderFeaturedProject(project, idx))
+    .join('')}</div>`;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Story renderers                                                            */
+/* -------------------------------------------------------------------------- */
 
 function renderTimeline() {
   const items = asArray(STORY_DATA?.timeline).filter(Boolean);
   if (!items.length) return '<p class="panel-empty">Timeline coming soon.</p>';
 
-  return `<div class="timeline-list">${items
+  return `<div class="story-grid story-grid--timeline">${items
     .map((item) => {
       const year = item.year ?? '';
       const title = item.title ?? item.label ?? '';
       const subtitle = item.subtitle ?? item.description ?? '';
-      return `<div class="timeline-item">
+      return `<article class="story-card timeline-card">
         <div class="timeline-year">${esc(year)}</div>
-        <div class="timeline-body">
-          <div class="timeline-title">${esc(title)}</div>
-          ${subtitle ? `<div class="timeline-sub">${esc(subtitle)}</div>` : ''}
-        </div>
-      </div>`;
+        <h3 class="timeline-title">${esc(title)}</h3>
+        ${subtitle ? `<p class="timeline-sub">${esc(subtitle)}</p>` : ''}
+      </article>`;
     })
     .join('')}</div>`;
 }
@@ -173,38 +281,41 @@ function renderExperience() {
   const items = asArray(STORY_DATA?.experience).filter(Boolean);
   if (!items.length) return '<p class="panel-empty">Experience coming soon.</p>';
 
-  return `<div class="exp-list">${items
+  return `<div class="story-grid story-grid--exp">${items
     .map((exp) => {
       const company = String(exp.company ?? '');
       const logo = safeUrl(exp.logo);
-      const role = exp.role ?? '';
-      const period = exp.period ?? exp.dates ?? '';
-      const location = exp.location ?? '';
-      const summary = exp.summary ?? exp.description ?? '';
+      const role = String(exp.role ?? '');
+      const period = String(exp.period ?? exp.dates ?? '');
+      const location = String(exp.location ?? '');
+      const summary = String(exp.summary ?? exp.description ?? '');
       const highlights = asArray(exp.highlights ?? exp.bullets)
         .map(itemLabel)
         .filter(Boolean);
 
-      const meta = [period, location]
-        .filter(Boolean)
-        .map((value, index) => `<span class="${index === 0 ? 'exp-period' : 'exp-loc'}">${esc(value)}</span>`)
-        .join('');
+      const metaLine = joinSlash([period, location]);
 
-      return `<article class="exp-card">
-        <div class="exp-head">
-          ${logo ? `<span class="logo-chip"><img src="${esc(logo)}" alt="${esc(company)} logo" loading="lazy" decoding="async"></span>` : ''}
-          <div class="exp-titles">
-            <h3 class="exp-role">${esc(role)}</h3>
-            ${company ? `<div class="exp-company">${esc(company)}</div>` : ''}
-            ${meta ? `<div class="exp-meta">${meta}</div>` : ''}
-          </div>
-        </div>
-        ${summary ? `<p class="exp-summary">${esc(summary)}</p>` : ''}
+      const stageHtml = `<div class="story-stage story-stage--logo">
         ${
-          highlights.length
-            ? `<ul class="exp-highlights">${highlights.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
+          logo
+            ? `<div class="exp-logo-wrap"><img class="exp-logo-img" src="${esc(logo)}" alt="${esc(company)} logo" loading="lazy" decoding="async"></div>`
             : ''
         }
+      </div>`;
+
+      return `<article class="story-card exp-card">
+        ${stageHtml}
+        <div class="story-card-body">
+          ${company ? `<h3 class="exp-company">${esc(company)}</h3>` : ''}
+          ${role ? `<p class="exp-role">${esc(role)}</p>` : ''}
+          ${metaLine ? `<p class="story-meta-line exp-meta">${metaLine}</p>` : ''}
+          ${summary ? `<p class="exp-summary">${esc(summary)}</p>` : ''}
+          ${
+            highlights.length
+              ? `<ul class="exp-highlights">${highlights.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
+              : ''
+          }
+        </div>
       </article>`;
     })
     .join('')}</div>`;
@@ -214,17 +325,17 @@ function renderEducation() {
   const items = asArray(STORY_DATA?.education).filter(Boolean);
   if (!items.length) return '<p class="panel-empty">Education coming soon.</p>';
 
-  return `<div class="edu-grid">${items
+  return `<div class="story-grid story-grid--edu">${items
     .map((edu) => {
       const school = String(edu.school ?? edu.university ?? '');
       const location = String(edu.location ?? '');
       const logo = safeUrl(edu.logo);
       const photo = safeUrl(edu.photo ?? edu.image ?? '');
-      const caption = [school, location].filter(Boolean).join(' · ') || school || 'Campus';
-      const period = edu.period ?? edu.dates ?? '';
-      const grade = edu.grade ?? '';
-      const program = edu.program ?? edu.degree ?? '';
-      const highlights = asArray(edu.courses ?? edu.highlights ?? edu.notes)
+      const caption = [school, location].filter(Boolean).join(', ') || school || 'Campus';
+      const period = String(edu.period ?? edu.dates ?? '');
+      const grade = String(edu.grade ?? '');
+      const program = String(edu.program ?? edu.degree ?? '');
+      const courses = asArray(edu.courses ?? edu.highlights ?? edu.notes)
         .map(itemLabel)
         .filter(Boolean);
 
@@ -234,42 +345,35 @@ function renderEducation() {
           </button>`
         : '';
 
-      return `<article class="edu-card">
+      const metaLine = joinSlash([location, period, grade]);
+      const coursesLine = joinSlash(courses);
+
+      return `<article class="story-card edu-card">
         ${photoHtml}
-        <div class="edu-body">
+        <div class="story-card-body edu-body">
           <div class="edu-head">
             ${logo ? `<span class="edu-logo"><img src="${esc(logo)}" alt="${esc(school)} logo" loading="lazy" decoding="async"></span>` : ''}
-            <div class="edu-titles">
-              <h3 class="edu-school">${esc(school)}</h3>
-              ${location ? `<div class="edu-loc">${esc(location)}</div>` : ''}
-            </div>
+            <h3 class="edu-school">${esc(school)}</h3>
           </div>
-          ${program ? `<div class="edu-program">${esc(program)}</div>` : ''}
-          ${
-            period || grade
-              ? `<div class="edu-meta">
-                  ${period ? `<span class="edu-period">${esc(period)}</span>` : ''}
-                  ${grade ? `<span class="edu-grade">${esc(grade)}</span>` : ''}
-                </div>`
-              : ''
-          }
-          ${
-            highlights.length
-              ? `<ul class="edu-highlights">${highlights.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>`
-              : ''
-          }
+          ${metaLine ? `<p class="story-meta-line edu-meta">${metaLine}</p>` : ''}
+          ${program ? `<p class="edu-program">${esc(program)}</p>` : ''}
+          ${coursesLine ? `<p class="story-meta-line edu-courses">${coursesLine}</p>` : ''}
         </div>
       </article>`;
     })
     .join('')}</div>`;
 }
 
-function renderOffCourtList(block, fallbackTitle, modifier) {
-  const title = block && typeof block === 'object' && !Array.isArray(block) ? block.title ?? fallbackTitle : fallbackTitle;
-  const rawItems = block && typeof block === 'object' && !Array.isArray(block) ? block.items ?? [] : block;
+function renderOffCourtListCard(block, fallbackTitle, modifier) {
+  const title =
+    block && typeof block === 'object' && !Array.isArray(block)
+      ? block.title ?? fallbackTitle
+      : fallbackTitle;
+  const rawItems =
+    block && typeof block === 'object' && !Array.isArray(block) ? block.items ?? [] : block;
   const items = asArray(rawItems).map(itemLabel).filter(Boolean);
   if (!items.length) return '';
-  return `<section class="offcourt-block offcourt-${modifier}">
+  return `<section class="story-card offcourt-card offcourt-${modifier}">
     <h3 class="offcourt-title">${esc(title)}</h3>
     <ul class="offcourt-list">${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
   </section>`;
@@ -283,29 +387,41 @@ function renderOffTheCourt() {
   const coreStack = asArray(off.coreStack).map(itemLabel).filter(Boolean);
   const languages = asArray(off.languages).map(itemLabel).filter(Boolean);
 
-  const basketball = renderOffCourtList(off.basketball, 'Basketball & NBA', 'basketball');
-  const beyond = renderOffCourtList(off.beyondTheCourt ?? off.beyond, 'Beyond the Court', 'beyond');
+  const basketballCard = renderOffCourtListCard(off.basketball, 'Basketball & NBA', 'basketball');
+  const beyondCard = renderOffCourtListCard(
+    off.beyondTheCourt ?? off.beyond,
+    'Beyond the Court',
+    'beyond',
+  );
 
-  const coreStackHtml = coreStack.length
-    ? `<section class="offcourt-block offcourt-stack">
-        <h3 class="offcourt-title">Core Stack</h3>
-        <div class="stack-pills">${coreStack.map((item) => `<span class="pill">${esc(item)}</span>`).join('')}</div>
-      </section>`
-    : '';
+  const skillsCard =
+    coreStack.length || languages.length
+      ? `<section class="story-card offcourt-card offcourt-skills">
+          ${
+            coreStack.length
+              ? `<div class="offcourt-group">
+                  <h3 class="offcourt-title">Core Stack</h3>
+                  <p class="story-meta-line">${joinSlash(coreStack)}</p>
+                </div>`
+              : ''
+          }
+          ${
+            languages.length
+              ? `<div class="offcourt-group">
+                  <h3 class="offcourt-title">Languages</h3>
+                  <p class="story-meta-line">${joinSlash(languages)}</p>
+                </div>`
+              : ''
+          }
+        </section>`
+      : '';
 
-  const languagesHtml = languages.length
-    ? `<section class="offcourt-block offcourt-languages">
-        <h3 class="offcourt-title">Languages</h3>
-        <div class="stack-pills">${languages.map((item) => `<span class="pill">${esc(item)}</span>`).join('')}</div>
-      </section>`
-    : '';
-
-  const contact = [
+  const contactLinks = [
     linkedin
-      ? `<a class="contact-link" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>`
+      ? `<a class="contact-link" href="${esc(linkedin)}" target="_blank" rel="noopener noreferrer">LinkedIn &#8599;</a>`
       : '',
     github
-      ? `<a class="contact-link" href="${esc(github)}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>`
+      ? `<a class="contact-link" href="${esc(github)}" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>`
       : '',
     email
       ? `<button type="button" class="contact-copy" data-copy-email="true" title="${esc(email)}" aria-label="Copy email address ${esc(email)} to clipboard">Copy email</button>`
@@ -314,11 +430,18 @@ function renderOffTheCourt() {
     .filter(Boolean)
     .join('');
 
-  return `<div class="offcourt">
-    ${basketball || beyond ? `<div class="offcourt-grid">${basketball}${beyond}</div>` : ''}
-    ${coreStackHtml}
-    ${languagesHtml}
-    ${contact ? `<div class="contact-row">${contact}</div>` : ''}
+  const contactCard = contactLinks
+    ? `<section class="story-card offcourt-card offcourt-contact">
+        <h3 class="offcourt-title">Contact</h3>
+        <div class="contact-row">${contactLinks}</div>
+      </section>`
+    : '';
+
+  return `<div class="story-grid story-grid--offcourt">
+    ${basketballCard}
+    ${beyondCard}
+    ${skillsCard}
+    ${contactCard}
   </div>`;
 }
 
@@ -330,8 +453,8 @@ const STORY_TABS = [
 ];
 
 const SECTIONS = {
-  projects: { eyebrow: 'Locker 02', title: 'Projects' },
-  story: { eyebrow: 'Locker 03', title: 'My Story' },
+  projects: { title: 'Projects' },
+  story: { title: 'My Story' },
 };
 
 /* -------------------------------------------------------------------------- */
@@ -396,7 +519,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
   backdropEl.setAttribute('aria-hidden', 'true');
 
   const innerEl = document.createElement('div');
-  innerEl.className = 'panel-inner';
+  innerEl.className = 'panel-inner panel-inner--wide';
   innerEl.setAttribute('role', 'dialog');
   innerEl.setAttribute('aria-modal', 'true');
 
@@ -407,7 +530,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
   lightboxEl.setAttribute('aria-hidden', 'true');
   lightboxEl.setAttribute('aria-label', 'Photo preview');
   lightboxEl.innerHTML = `
-    <button type="button" class="lightbox-close" data-lightbox-close="true" aria-label="Close photo">×</button>
+    <button type="button" class="lightbox-close" data-lightbox-close="true" aria-label="Close photo">&times;</button>
     <figure class="lightbox-figure">
       <img class="lightbox-img" alt="">
       <figcaption class="lightbox-caption"></figcaption>
@@ -455,35 +578,92 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     lastTrigger = null;
   }
 
-  /* ------------------------------- Tabs ------------------------------- */
+  /* ------------------------- Showcase tilt/focus ---------------------- */
 
-  function buildTabs(sectionId) {
-    if (sectionId === 'projects') {
-      const groups = projectGroups();
-      return groups.map((group) => ({
-        id: group.tab,
-        label: group.tab,
-        render: () => renderProjects(group.projects),
-      }));
-    }
-    if (sectionId === 'story') {
-      return STORY_TABS.map((tab) => ({
-        id: tab.id,
-        label: tab.label,
-        render: tab.render,
-      }));
-    }
-    return [];
+  function resetCardTilt(card) {
+    if (!card) return;
+    card.style.setProperty('--rx', '0deg');
+    card.style.setProperty('--ry', '0deg');
+    card.style.setProperty('--px', '0px');
+    card.style.setProperty('--py', '0px');
   }
 
-  function activateTab(index, { focus = false } = {}) {
-    if (!state || !contentEl) return;
+  function toggleShowcaseFocus(showcaseEl, card) {
+    if (!showcaseEl || !card) return;
+    const wasFocused = card.classList.contains('is-focused');
+    showcaseEl.querySelectorAll('.proj-card--featured.is-focused').forEach((el) => {
+      el.classList.remove('is-focused');
+    });
+    if (wasFocused) {
+      showcaseEl.classList.remove('has-focus');
+    } else {
+      card.classList.add('is-focused');
+      showcaseEl.classList.add('has-focus');
+    }
+  }
+
+  function bindShowcaseInteractions(showcaseEl) {
+    if (!showcaseEl) return;
+    const reducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    let activeTiltCard = null;
+
+    if (!reducedMotion) {
+      showcaseEl.addEventListener('pointermove', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const card = target ? target.closest('.proj-card--featured') : null;
+
+        if (activeTiltCard && activeTiltCard !== card) {
+          resetCardTilt(activeTiltCard);
+        }
+        activeTiltCard = card;
+        if (!card) return;
+
+        const rect = card.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+
+        const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+        const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+
+        card.style.setProperty('--mx', `${(x * 100).toFixed(2)}%`);
+        card.style.setProperty('--my', `${(y * 100).toFixed(2)}%`);
+        card.style.setProperty('--rx', `${((0.5 - y) * 9).toFixed(2)}deg`);
+        card.style.setProperty('--ry', `${((x - 0.5) * 11).toFixed(2)}deg`);
+        card.style.setProperty('--px', `${((x - 0.5) * 16).toFixed(2)}px`);
+        card.style.setProperty('--py', `${((y - 0.5) * 12).toFixed(2)}px`);
+      });
+
+      const clearTilt = () => {
+        resetCardTilt(activeTiltCard);
+        activeTiltCard = null;
+      };
+
+      showcaseEl.addEventListener('pointerleave', clearTilt);
+      showcaseEl.addEventListener('pointercancel', clearTilt);
+    }
+
+    showcaseEl.addEventListener('click', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (target.closest('.proj-cta, a, button')) return;
+      const card = target.closest('.proj-card--featured');
+      if (!card || !showcaseEl.contains(card)) return;
+      toggleShowcaseFocus(showcaseEl, card);
+    });
+  }
+
+  /* ------------------------------- Views ------------------------------ */
+
+  function activateStoryTab(index, { focus = false } = {}) {
+    if (!state || !contentEl || !state.tabs.length) return;
     const tabs = state.tabs;
-    if (!tabs.length) return;
     const nextIndex = ((index % tabs.length) + tabs.length) % tabs.length;
     state.activeIndex = nextIndex;
+    const activeTab = tabs[nextIndex];
 
-    innerEl.querySelectorAll('.panel-tab').forEach((button, i) => {
+    innerEl.querySelectorAll('.story-tab').forEach((button, i) => {
       const active = i === nextIndex;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -491,7 +671,8 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
       if (active && focus) button.focus({ preventScroll: true });
     });
 
-    contentEl.innerHTML = tabs[nextIndex].render();
+    contentEl.setAttribute('aria-labelledby', `story-tab-${nextIndex}`);
+    contentEl.innerHTML = activeTab.render();
     contentEl.scrollTop = 0;
     if (typeof innerEl.scrollTo === 'function') innerEl.scrollTo({ top: 0 });
   }
@@ -499,29 +680,44 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
   function renderShell() {
     if (!state) return;
     const section = SECTIONS[state.sectionId];
-    const tabs = state.tabs;
+    const isStory = state.sectionId === 'story';
 
+    innerEl.classList.add('panel-inner--wide');
     innerEl.setAttribute('aria-label', section.title);
+
+    const tabsHtml = isStory
+      ? `<nav class="story-tabs" role="tablist" aria-label="${esc(section.title)} sections">
+          ${state.tabs
+            .map(
+              (tab, index) =>
+                `<button type="button" class="story-tab" role="tab" id="story-tab-${index}" aria-controls="panel-content" aria-selected="false" tabindex="-1" data-tab-index="${index}">${esc(tab.label)}</button>`,
+            )
+            .join('')}
+        </nav>`
+      : '';
+
+    const contentRole = isStory ? ' role="tabpanel"' : '';
+
     innerEl.innerHTML = `
       <header class="panel-head">
         <div class="panel-heading">
-          <div class="panel-eyebrow">${esc(section.eyebrow)}</div>
           <h2 class="panel-title">${esc(section.title)}</h2>
         </div>
-        <button type="button" class="panel-close" data-panel-close="true">Esc · Back</button>
+        <button type="button" class="panel-close" data-panel-close="true">Esc / Back</button>
       </header>
-      <nav class="panel-tabs" role="tablist" aria-label="${esc(section.title)} sections">
-        ${tabs
-          .map(
-            (tab, index) =>
-              `<button type="button" class="panel-tab" role="tab" id="panel-tab-${index}" aria-controls="panel-content" aria-selected="false" tabindex="-1" data-tab-index="${index}">${esc(tab.label)}</button>`,
-          )
-          .join('')}
-      </nav>
-      <div class="panel-content" id="panel-content" role="tabpanel" tabindex="-1"></div>`;
+      ${tabsHtml}
+      <div class="panel-content" id="panel-content"${contentRole} tabindex="-1"></div>`;
 
     contentEl = innerEl.querySelector('.panel-content');
-    activateTab(0);
+
+    if (isStory) {
+      activateStoryTab(0);
+    } else {
+      contentEl.innerHTML = renderProjects();
+      const showcaseEl = contentEl.querySelector('.proj-showcase');
+      if (showcaseEl) bindShowcaseInteractions(showcaseEl);
+      contentEl.scrollTop = 0;
+    }
   }
 
   /* ------------------------------ Actions ----------------------------- */
@@ -533,7 +729,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
 
     state = {
       sectionId,
-      tabs: buildTabs(sectionId),
+      tabs: sectionId === 'story' ? STORY_TABS : [],
       activeIndex: 0,
     };
 
@@ -565,7 +761,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     if (!email) return;
     const copied = await copyText(email);
     if (copied) onToast('Email copied to clipboard');
-    else onToast('Could not copy email — copy it manually');
+    else onToast('Could not copy email, copy it manually');
   }
 
   /* ------------------------------ Events ------------------------------ */
@@ -584,9 +780,9 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     // The lightbox is open: clicks inside it must not reach panel controls.
     if (isLightboxOpen()) return;
 
-    const tabButton = target.closest('.panel-tab');
+    const tabButton = target.closest('.story-tab');
     if (tabButton && innerEl.contains(tabButton)) {
-      activateTab(Number(tabButton.dataset.tabIndex) || 0);
+      activateStoryTab(Number(tabButton.dataset.tabIndex) || 0);
       return;
     }
 
@@ -630,7 +826,19 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
       return;
     }
 
-    const tabButton = target.closest('.panel-tab');
+    if (
+      (event.key === 'Enter' || event.key === ' ') &&
+      target.classList.contains('proj-card--featured')
+    ) {
+      const showcaseEl = target.closest('.proj-showcase');
+      if (showcaseEl) {
+        event.preventDefault();
+        toggleShowcaseFocus(showcaseEl, target);
+      }
+      return;
+    }
+
+    const tabButton = target.closest('.story-tab');
     if (!tabButton) return;
 
     const count = state.tabs.length;
@@ -644,17 +852,39 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
 
     if (nextIndex === null) return;
     event.preventDefault();
-    activateTab(nextIndex, { focus: true });
+    activateStoryTab(nextIndex, { focus: true });
   });
 
   window.addEventListener(
     'keydown',
     (event) => {
-      if (event.key !== 'Escape' || !isOpen()) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (isLightboxOpen()) closeLightbox();
-      else close();
+      if (!isOpen()) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        if (isLightboxOpen()) closeLightbox();
+        else close();
+        return;
+      }
+
+      if (
+        !isLightboxOpen() &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        (event.key === '1' || event.key === '2' || event.key === '3' || event.key === '4')
+      ) {
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT') return;
+        const showcaseEl = contentEl?.querySelector('.proj-showcase');
+        if (!showcaseEl) return;
+        const idx = Number(event.key) - 1;
+        const card = showcaseEl.querySelector(`.proj-card--featured[data-proj-index="${idx}"]`);
+        if (!card) return;
+        event.preventDefault();
+        toggleShowcaseFocus(showcaseEl, card);
+      }
     },
     true,
   );
