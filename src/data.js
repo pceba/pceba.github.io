@@ -57,7 +57,7 @@ export const PROJECTS_DATA = [
         description:
           'Real-time streaming NBA voice agent on a $0 stack combining live ESPN ETL, DuckDB SQL analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 37×4 reproducible evals.',
         stack: ['Python', 'FastAPI', 'DuckDB', 'Hybrid RAG', 'WebSockets'],
-        logo: null,
+        logo: 'assets/logos/daimiel-logo.png',
         url: 'https://github.com/pceba/nba-agent',
         urlLabel: 'GitHub ↗',
         photos: [],
