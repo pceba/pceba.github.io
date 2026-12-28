@@ -13,6 +13,7 @@
  */
 
 import { SITE_CONFIG, PROJECTS_DATA, STORY_DATA } from './data.js';
+import { mountTimelineGlobe } from './timeline3d.js';
 
 /* -------------------------------------------------------------------------- */
 /* Safety helpers                                                             */
@@ -29,6 +30,11 @@ const HTML_ESCAPES = {
 /** Escape a value for safe interpolation into HTML text or attributes. */
 function esc(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+}
+
+/** Escape HTML and convert **bold** spans into <strong> tags. */
+function renderInlineBold(value) {
+  return esc(value).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
 }
 
 /** Trim a URL and reject script-capable schemes. */
@@ -259,22 +265,135 @@ function renderProjects() {
 /* Story renderers                                                            */
 /* -------------------------------------------------------------------------- */
 
+const TIMELINE_CITY_LABELS = {
+  madrid: 'Madrid, Spain',
+  cologne: 'Cologne, Germany',
+  singapore: 'Singapore',
+};
+
+const TIMELINE_CAT_LABELS = {
+  work: 'Work',
+  study: 'Study',
+  club: 'Club',
+  now: 'Now',
+};
+
+const TIMELINE_LEGEND = [
+  { cat: 'work', label: 'Work' },
+  { cat: 'study', label: 'Study' },
+  { cat: 'club', label: 'Club' },
+  { cat: 'now', label: 'Now' },
+];
+
+function normalizeTimelineCity(raw, item) {
+  const hay = `${raw ?? ''} ${item?.title ?? ''} ${item?.subtitle ?? ''}`.toLowerCase();
+  if (hay.includes('singapore') || hay.includes('smu')) return 'singapore';
+  if (hay.includes('cologne') || hay.includes('koln') || hay.includes('köln') || hay.includes('cbs')) {
+    return 'cologne';
+  }
+  return 'madrid';
+}
+
+function normalizeTimelineCat(raw, item, idx) {
+  const key = String(raw ?? '').trim().toLowerCase();
+  if (key === 'study' || key === 'work' || key === 'club' || key === 'now') return key;
+  const hay = `${item?.title ?? ''} ${item?.subtitle ?? ''}`.toLowerCase();
+  if (hay.includes('singapore') || hay.includes('smu')) return 'now';
+  if (hay.includes('club')) return 'club';
+  if (hay.includes('kearney') || hay.includes('oliver wyman') || hay.includes('intern')) return 'work';
+  if (idx === 5) return 'now';
+  return 'study';
+}
+
+function getTimelineItems() {
+  return asArray(STORY_DATA?.timeline)
+    .filter(Boolean)
+    .map((item, idx) => {
+      const city = normalizeTimelineCity(item.city, item);
+      const cat = normalizeTimelineCat(item.cat ?? item.category, item, idx);
+      const year = String(item.year ?? '');
+      const title = String(item.title ?? item.label ?? '');
+      const subtitle = String(item.subtitle ?? item.sub ?? '');
+      const note = String(item.note ?? item.description ?? subtitle);
+      const cityLabel = String(item.cityLabel ?? TIMELINE_CITY_LABELS[city] ?? 'Madrid, Spain');
+      return { year, title, subtitle, city, cityLabel, cat, note };
+    });
+}
+
+function getDefaultTimelineIndex(items) {
+  if (!items.length) return 0;
+  const nowIdx = items.findIndex((item) => item.cat === 'now');
+  if (nowIdx >= 0) return nowIdx;
+  const sgIdx = items.findIndex((item) => item.city === 'singapore');
+  if (sgIdx >= 0) return sgIdx;
+  return Math.min(5, items.length - 1);
+}
+
+function renderTimelineSpotlightMarkup(item) {
+  const catLabel = TIMELINE_CAT_LABELS[item.cat] || '';
+  const metaLine = joinSlash([item.year, item.cityLabel, catLabel]);
+  return `<p class="tl-spotlight-meta">${metaLine}</p>
+    <h3 class="tl-spotlight-title">${esc(item.title)}</h3>
+    ${item.note ? `<p class="tl-spotlight-note">${esc(item.note)}</p>` : ''}`;
+}
+
 function renderTimeline() {
-  const items = asArray(STORY_DATA?.timeline).filter(Boolean);
+  const items = getTimelineItems();
   if (!items.length) return '<p class="panel-empty">Timeline coming soon.</p>';
 
-  return `<div class="story-grid story-grid--timeline">${items
-    .map((item) => {
-      const year = item.year ?? '';
-      const title = item.title ?? item.label ?? '';
-      const subtitle = item.subtitle ?? item.description ?? '';
-      return `<article class="story-card timeline-card">
-        <div class="timeline-year">${esc(year)}</div>
-        <h3 class="timeline-title">${esc(title)}</h3>
-        ${subtitle ? `<p class="timeline-sub">${esc(subtitle)}</p>` : ''}
-      </article>`;
+  const activeIdx = getDefaultTimelineIndex(items);
+  const activeItem = items[activeIdx];
+  const progressPct = items.length > 1 ? (activeIdx / (items.length - 1)) * 100 : 100;
+
+  const nodesHtml = items
+    .map((item, idx) => {
+      const isTop = idx % 2 === 0;
+      const isActive = idx === activeIdx;
+      const showPulse = item.cat === 'now' || isActive;
+      return `<button type="button" class="tl-node ${isTop ? 'is-top' : 'is-bottom'}${isActive ? ' is-active' : ''}" data-tl-cat="${esc(item.cat)}" data-tl-index="${idx}" aria-pressed="${isActive ? 'true' : 'false'}">
+        <span class="tl-node-copy">
+          ${item.year ? `<span class="tl-node-year">${esc(item.year)}</span>` : ''}
+          <span class="tl-node-title">${esc(item.title)}</span>
+          ${item.subtitle ? `<span class="tl-node-sub">${esc(item.subtitle)}</span>` : ''}
+        </span>
+        <span class="tl-stem" aria-hidden="true"></span>
+        <span class="tl-dot" aria-hidden="true">${showPulse ? '<span class="tl-pulse"></span>' : ''}</span>
+      </button>`;
     })
-    .join('')}</div>`;
+    .join('');
+
+  const legendHtml = TIMELINE_LEGEND.map(
+    (entry) =>
+      `<span class="tl-legend-item" data-tl-cat="${esc(entry.cat)}"><span class="tl-legend-swatch" aria-hidden="true"></span><span>${esc(entry.label)}</span></span>`,
+  ).join('');
+
+  return `<section class="tl-shell" data-tl-default="${activeIdx}">
+    <header class="tl-head">
+      <div class="tl-head-copy">
+        <span class="tl-head-title">Timeline</span>
+        <span class="sep">/</span>
+        <span class="tl-head-hint">Select any milestone or drag the globe</span>
+      </div>
+      <button type="button" class="tl-play-btn" data-tl-play="true" aria-pressed="false">&#9654; Play journey</button>
+    </header>
+    <div class="tl-stage">
+      <div class="tl-globe-wrap">
+        <canvas class="tl-globe-canvas" aria-label="Interactive 3D route globe showing Madrid, Cologne, and Singapore"></canvas>
+        <div class="tl-city-pill" data-tl-city-pill="true">${esc(activeItem.cityLabel)}</div>
+      </div>
+      <div class="tl-main">
+        <div class="tl-track-wrap" style="--tl-progress: ${progressPct.toFixed(2)}%">
+          <div class="tl-line-bg" aria-hidden="true"></div>
+          <div class="tl-line-fill" data-tl-fill="true" style="width: ${progressPct.toFixed(2)}%" aria-hidden="true"></div>
+          <div class="tl-nodes">${nodesHtml}</div>
+        </div>
+        <div class="tl-spotlight" data-tl-spotlight="true" aria-live="polite">
+          ${renderTimelineSpotlightMarkup(activeItem)}
+        </div>
+      </div>
+    </div>
+    <footer class="tl-legend" aria-label="Timeline categories">${legendHtml}</footer>
+  </section>`;
 }
 
 function renderExperience() {
@@ -364,22 +483,7 @@ function renderEducation() {
     .join('')}</div>`;
 }
 
-function renderOffCourtListCard(block, fallbackTitle, modifier) {
-  const title =
-    block && typeof block === 'object' && !Array.isArray(block)
-      ? block.title ?? fallbackTitle
-      : fallbackTitle;
-  const rawItems =
-    block && typeof block === 'object' && !Array.isArray(block) ? block.items ?? [] : block;
-  const items = asArray(rawItems).map(itemLabel).filter(Boolean);
-  if (!items.length) return '';
-  return `<section class="story-card offcourt-card offcourt-${modifier}">
-    <h3 class="offcourt-title">${esc(title)}</h3>
-    <ul class="offcourt-list">${items.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
-  </section>`;
-}
-
-function renderOffTheCourt() {
+function renderOffCourt() {
   const off = STORY_DATA?.offCourt ?? {};
   const email = String(SITE_CONFIG?.email ?? '');
   const linkedin = safeUrl(SITE_CONFIG?.linkedinUrl ?? SITE_CONFIG?.linkedin ?? '');
@@ -387,34 +491,25 @@ function renderOffTheCourt() {
   const coreStack = asArray(off.coreStack).map(itemLabel).filter(Boolean);
   const languages = asArray(off.languages).map(itemLabel).filter(Boolean);
 
-  const basketballCard = renderOffCourtListCard(off.basketball, 'Basketball & NBA', 'basketball');
-  const beyondCard = renderOffCourtListCard(
-    off.beyondTheCourt ?? off.beyond,
-    'Beyond the Court',
-    'beyond',
-  );
+  let paragraphs = asArray(off.paragraphs)
+    .map((p) => String(p ?? '').trim())
+    .filter(Boolean);
 
-  const skillsCard =
-    coreStack.length || languages.length
-      ? `<section class="story-card offcourt-card offcourt-skills">
-          ${
-            coreStack.length
-              ? `<div class="offcourt-group">
-                  <h3 class="offcourt-title">Core Stack</h3>
-                  <p class="story-meta-line">${joinSlash(coreStack)}</p>
-                </div>`
-              : ''
-          }
-          ${
-            languages.length
-              ? `<div class="offcourt-group">
-                  <h3 class="offcourt-title">Languages</h3>
-                  <p class="story-meta-line">${joinSlash(languages)}</p>
-                </div>`
-              : ''
-          }
-        </section>`
-      : '';
+  if (!paragraphs.length) {
+    const fallbackGroups = [off.basketball, off.beyondTheCourt ?? off.beyond]
+      .map((block) =>
+        asArray(block && typeof block === 'object' && !Array.isArray(block) ? block.items : block)
+          .map(itemLabel)
+          .filter(Boolean)
+          .join('. '),
+      )
+      .filter(Boolean);
+    paragraphs = fallbackGroups;
+  }
+
+  const paragraphsHtml = paragraphs
+    .map((paragraph) => `<p>${renderInlineBold(paragraph)}</p>`)
+    .join('');
 
   const contactLinks = [
     linkedin
@@ -430,26 +525,49 @@ function renderOffTheCourt() {
     .filter(Boolean)
     .join('');
 
-  const contactCard = contactLinks
-    ? `<section class="story-card offcourt-card offcourt-contact">
-        <h3 class="offcourt-title">Contact</h3>
-        <div class="contact-row">${contactLinks}</div>
-      </section>`
-    : '';
+  const hasFooter = coreStack.length || languages.length || contactLinks;
 
-  return `<div class="story-grid story-grid--offcourt">
-    ${basketballCard}
-    ${beyondCard}
-    ${skillsCard}
-    ${contactCard}
-  </div>`;
+  return `<article class="offcourt-editorial">
+    ${paragraphsHtml ? `<div class="offcourt-prose">${paragraphsHtml}</div>` : ''}
+    ${
+      hasFooter
+        ? `<div class="offcourt-divider" aria-hidden="true"></div>
+          <footer class="offcourt-footer">
+            ${
+              coreStack.length
+                ? `<div class="offcourt-group">
+                    <h3 class="offcourt-title">Core Stack</h3>
+                    <p class="story-meta-line">${joinSlash(coreStack)}</p>
+                  </div>`
+                : ''
+            }
+            ${
+              languages.length
+                ? `<div class="offcourt-group">
+                    <h3 class="offcourt-title">Languages</h3>
+                    <p class="story-meta-line">${joinSlash(languages)}</p>
+                  </div>`
+                : ''
+            }
+            ${
+              contactLinks
+                ? `<div class="offcourt-group offcourt-contact">
+                    <h3 class="offcourt-title">Contact</h3>
+                    <div class="contact-row">${contactLinks}</div>
+                  </div>`
+                : ''
+            }
+          </footer>`
+        : ''
+    }
+  </article>`;
 }
 
 const STORY_TABS = [
   { id: 'timeline', label: 'Timeline', render: renderTimeline },
   { id: 'experience', label: 'Experience', render: renderExperience },
   { id: 'education', label: 'Education', render: renderEducation },
-  { id: 'off-court', label: 'Off the Court', render: renderOffTheCourt },
+  { id: 'off-court', label: 'Off the Court', render: renderOffCourt },
 ];
 
 const SECTIONS = {
@@ -545,6 +663,14 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
   let state = null;
   let contentEl = null;
   let lastTrigger = null;
+  let cleanupTimeline = null;
+
+  function teardownTimeline() {
+    if (typeof cleanupTimeline === 'function') {
+      cleanupTimeline();
+      cleanupTimeline = null;
+    }
+  }
 
   /* ----------------------------- Lightbox ----------------------------- */
 
@@ -654,10 +780,147 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     });
   }
 
+  /* ----------------------------- Timeline ----------------------------- */
+
+  function bindTimelineInteractions(shellEl) {
+    if (!shellEl) return null;
+    const items = getTimelineItems();
+    if (!items.length) return null;
+
+    const canvas = shellEl.querySelector('.tl-globe-canvas');
+    const trackWrap = shellEl.querySelector('.tl-track-wrap');
+    const fillEl = shellEl.querySelector('[data-tl-fill]');
+    const pillEl = shellEl.querySelector('[data-tl-city-pill]');
+    const spotlightEl = shellEl.querySelector('[data-tl-spotlight]');
+    const playBtn = shellEl.querySelector('[data-tl-play]');
+    const nodeEls = Array.from(shellEl.querySelectorAll('.tl-node'));
+
+    let activeIndex = Number(shellEl.dataset.tlDefault);
+    if (!Number.isFinite(activeIndex) || activeIndex < 0 || activeIndex >= items.length) {
+      activeIndex = getDefaultTimelineIndex(items);
+    }
+
+    const globe = mountTimelineGlobe(canvas, { initialCity: items[activeIndex].city });
+
+    let playTimer = 0;
+    let fadeTimer = 0;
+    let isPlaying = false;
+
+    function syncPlayButton() {
+      if (!playBtn) return;
+      playBtn.classList.toggle('is-playing', isPlaying);
+      playBtn.setAttribute('aria-pressed', isPlaying ? 'true' : 'false');
+      playBtn.innerHTML = isPlaying ? '&#9208; Pause' : '&#9654; Play journey';
+    }
+
+    function stopAutoplay() {
+      if (playTimer) {
+        window.clearInterval(playTimer);
+        playTimer = 0;
+      }
+      if (isPlaying) {
+        isPlaying = false;
+        syncPlayButton();
+      }
+    }
+
+    function selectMilestone(index) {
+      const clamped = Math.max(0, Math.min(items.length - 1, index));
+      const item = items[clamped];
+      activeIndex = clamped;
+
+      const pct = items.length > 1 ? (clamped / (items.length - 1)) * 100 : 100;
+      if (trackWrap) trackWrap.style.setProperty('--tl-progress', `${pct.toFixed(2)}%`);
+      if (fillEl) fillEl.style.width = `${pct.toFixed(2)}%`;
+      if (pillEl) pillEl.textContent = item.cityLabel;
+
+      nodeEls.forEach((btn, idx) => {
+        const isActive = idx === clamped;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        const dotEl = btn.querySelector('.tl-dot');
+        if (dotEl) {
+          const shouldPulse = isActive || btn.dataset.tlCat === 'now';
+          const existingPulse = dotEl.querySelector('.tl-pulse');
+          if (shouldPulse && !existingPulse) {
+            const pulseSpan = document.createElement('span');
+            pulseSpan.className = 'tl-pulse';
+            dotEl.appendChild(pulseSpan);
+          } else if (!shouldPulse && existingPulse) {
+            existingPulse.remove();
+          }
+        }
+      });
+
+      if (spotlightEl) {
+        if (fadeTimer) {
+          window.clearTimeout(fadeTimer);
+          fadeTimer = 0;
+        }
+        spotlightEl.classList.add('is-fading');
+        fadeTimer = window.setTimeout(() => {
+          fadeTimer = 0;
+          spotlightEl.innerHTML = renderTimelineSpotlightMarkup(item);
+          spotlightEl.classList.remove('is-fading');
+        }, 120);
+      }
+
+      globe.focusCity(item.city);
+    }
+
+    function startAutoplay() {
+      stopAutoplay();
+      isPlaying = true;
+      syncPlayButton();
+      let step = 0;
+      selectMilestone(step);
+      playTimer = window.setInterval(() => {
+        step += 1;
+        if (step >= items.length) {
+          stopAutoplay();
+          return;
+        }
+        selectMilestone(step);
+      }, 2200);
+    }
+
+    function onShellClick(event) {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+
+      const playTrigger = target.closest('[data-tl-play]');
+      if (playTrigger && shellEl.contains(playTrigger)) {
+        if (isPlaying) stopAutoplay();
+        else startAutoplay();
+        return;
+      }
+
+      const nodeBtn = target.closest('.tl-node');
+      if (nodeBtn && shellEl.contains(nodeBtn)) {
+        stopAutoplay();
+        const idx = Number(nodeBtn.dataset.tlIndex);
+        if (Number.isFinite(idx)) selectMilestone(idx);
+      }
+    }
+
+    shellEl.addEventListener('click', onShellClick);
+
+    return () => {
+      stopAutoplay();
+      if (fadeTimer) {
+        window.clearTimeout(fadeTimer);
+        fadeTimer = 0;
+      }
+      shellEl.removeEventListener('click', onShellClick);
+      globe.dispose();
+    };
+  }
+
   /* ------------------------------- Views ------------------------------ */
 
   function activateStoryTab(index, { focus = false } = {}) {
     if (!state || !contentEl || !state.tabs.length) return;
+    teardownTimeline();
     const tabs = state.tabs;
     const nextIndex = ((index % tabs.length) + tabs.length) % tabs.length;
     state.activeIndex = nextIndex;
@@ -675,10 +938,16 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     contentEl.innerHTML = activeTab.render();
     contentEl.scrollTop = 0;
     if (typeof innerEl.scrollTo === 'function') innerEl.scrollTo({ top: 0 });
+
+    if (activeTab.id === 'timeline') {
+      const tlShell = contentEl.querySelector('.tl-shell');
+      if (tlShell) cleanupTimeline = bindTimelineInteractions(tlShell);
+    }
   }
 
   function renderShell() {
     if (!state) return;
+    teardownTimeline();
     const section = SECTIONS[state.sectionId];
     const isStory = state.sectionId === 'story';
 
@@ -726,6 +995,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
     if (!Object.prototype.hasOwnProperty.call(SECTIONS, sectionId)) return;
 
     closeLightbox();
+    teardownTimeline();
 
     state = {
       sectionId,
@@ -744,6 +1014,7 @@ export function createPanel(containerEl, { onClose = () => {}, onToast = () => {
 
   function close() {
     closeLightbox();
+    teardownTimeline();
     if (!isOpen()) return;
     containerEl.classList.remove('open');
     containerEl.setAttribute('aria-hidden', 'true');

@@ -309,7 +309,9 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     });
   }
   {
-    const layout = [[4.05, 2.08, 0.82, 0.6], [4.05, 1.38, 0.74, 0.52]];
+    const layout = frames.length === 1
+      ? [[4.05, 1.78, 0.88, 0.64]]
+      : [[4.05, 2.08, 0.82, 0.6], [4.05, 1.38, 0.74, 0.52]];
     layout.forEach(([x, y, w, h], i) => {
       if (!frames[i]) return;
       mk(new THREE.BoxGeometry(w, h, 0.035), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35, metalness: 0.3 }), x, y, ZW + 0.02);

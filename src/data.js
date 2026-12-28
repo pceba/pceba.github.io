@@ -29,7 +29,6 @@ export const HANGING_PHOTOS = [
 /** Framed photos on the right wall. */
 export const FRAMED_PHOTOS = [
   { src: 'assets/img/club-bcg.jpg', fallbackKind: 'arena', caption: 'BCG Session' },
-  { src: 'assets/img/portrait-warm.jpg', fallbackKind: 'court', caption: 'Pablo' },
 ];
 
 /**
@@ -103,42 +102,63 @@ export const PROJECTS_DATA = [
  * Timeline, Experience, Education, Off the Court.
  */
 export const STORY_DATA = {
-  /** Shape: [{ year, title, subtitle }] */
+  /** Shape: [{ year, title, subtitle, category, city, note }] */
   timeline: [
     {
       year: '2022',
       title: 'CUNEF, Madrid',
-      subtitle: 'Double Degree in Computer Science & Business',
+      subtitle: 'Double degree, 2022',
+      category: 'study',
+      city: 'madrid',
+      note: 'Started the Double Degree in Computer Science and Business Administration at CUNEF in Madrid (Sep 2022).',
     },
     {
       year: '2024',
-      title: 'CBS Cologne',
-      subtitle: 'Exchange semester (91/100)',
+      title: 'Cologne',
+      subtitle: 'CBS exchange, 2024',
+      category: 'study',
+      city: 'cologne',
+      note: 'Exchange semester at CBS International Business School in Cologne (Fall 2024), finishing with a 91/100 academic score.',
     },
     {
       year: '2025',
       title: 'Kearney',
-      subtitle: 'Business Analyst Intern',
+      subtitle: 'BA intern, 2025',
+      category: 'work',
+      city: 'madrid',
+      note: 'Business Analyst Intern at Kearney (Summer 2025): B2B logistics software commercialisation, 5+ C-suite interviews, and 150+ carriers segmented.',
     },
     {
       year: '2025',
-      title: 'CUNEF Consulting Club',
-      subtitle: 'Founder & President',
+      title: 'Consulting Club',
+      subtitle: 'Founded, 2025',
+      category: 'club',
+      city: 'madrid',
+      note: 'Founded the CUNEF Consulting Club (Sep 2025), growing the community past 400+ members with firm events, alumni panels, and case prep.',
     },
     {
       year: '2026',
       title: 'Oliver Wyman',
-      subtitle: 'Data & Analytics Intern',
+      subtitle: 'D&A intern, 2026',
+      category: 'work',
+      city: 'madrid',
+      note: 'Data & Analytics Intern at Oliver Wyman (Summer 2026): built an internal credit risk Streamlit app solo in 6 weeks with Codex, plus Tier-1 German bank CCF data checks.',
     },
     {
       year: '2026',
-      title: 'SMU Singapore',
-      subtitle: 'Exchange semester (Fall 2026)',
+      title: 'Singapore',
+      subtitle: 'SMU exchange, now',
+      category: 'now',
+      city: 'singapore',
+      note: 'Exchange semester at Singapore Management University (Fall 2026): Financial Analytics in Python, Data Analytics with R, and Digital Business.',
     },
     {
       year: '2027',
       title: 'Graduation',
-      subtitle: 'May 2027, CS thesis in ML/AI/Neural Networks',
+      subtitle: 'May 2027',
+      category: 'study',
+      city: 'madrid',
+      note: 'Graduating from CUNEF in May 2027 with a Computer Science thesis focused on machine learning, AI, and neural networks.',
     },
   ],
 
@@ -152,6 +172,7 @@ export const STORY_DATA = {
       logo: 'assets/logos/oliver-wyman.svg',
       highlights: [
         'Built an internal Streamlit credit risk app solo in 6 weeks with Codex',
+        'Demoed the tool to principals and partners, iterating directly on their feedback',
         'Delivered CCF data quality checks for a Tier-1 German bank',
       ],
     },
@@ -203,26 +224,13 @@ export const STORY_DATA = {
     },
   ],
 
-  /** Basketball & NBA, beyond the court, core stack, and languages. */
+  /** Personal narrative, core stack, and languages. */
   offCourt: {
-    basketball: {
-      title: 'Basketball & NBA',
-      items: [
-        'Competitive federated basketball',
-        'Team captain for 4 seasons',
-        'Follows NBA schemes and roster construction',
-      ],
-    },
-    beyondTheCourt: {
-      title: 'Beyond the Court',
-      items: [
-        'Global economics',
-        'Personal investing',
-        'Outdoors',
-        'EVAU tutoring for 3 years',
-        'Volunteering at nursing homes',
-      ],
-    },
+    paragraphs: [
+      'Outside of work and classes, **basketball is a huge part of who I am**. I have played competitive federated basketball for years and served as **team captain for 4 seasons**, which taught me more about staying calm under pressure and bringing people together than any textbook. I also follow the NBA obsessively, from playoff adjustments to roster construction, which is what pushed me to build Daimiel in the first place.',
+      'Away from the court, I am genuinely curious about **how the world works and how things are built**. I spend a lot of time following global economics and personal investing, getting outdoors whenever I can, and catching up with friends in Madrid, Cologne, or wherever the semester takes me.',
+      'I also care a lot about giving back when I have the time. Over three years I **tutored high-school students one-on-one for Spain\'s EVAU exams**, and every single one passed and raised their grades. I have also spent time volunteering at nursing homes, which is always a good reminder to slow down and listen.',
+    ],
     coreStack: [
       'Python',
       'PyTorch',
