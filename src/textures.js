@@ -10,14 +10,43 @@ export function rng(s) {
   };
 }
 
-export function canvasTex(w, h, draw) {
+let defaultAnisotropy = 16;
+let defaultScale = 1;
+// Quality tier of the canvas currently being drawn, so noise() can keep grain
+// density proportional when textures are rendered at a reduced resolution.
+let activeCanvasScale = 1;
+
+export function setTextureDefaults({ anisotropy = 16, scale = 1 } = {}) {
+  const aniso = Number(anisotropy);
+  const sc = Number(scale);
+  defaultAnisotropy = Number.isFinite(aniso) && aniso > 0 ? aniso : 16;
+  defaultScale = Number.isFinite(sc) && sc > 0 ? sc : 1;
+}
+
+function withCanvasScale(scale, fn) {
+  const prev = activeCanvasScale;
+  activeCanvasScale = scale;
+  try {
+    return fn();
+  } finally {
+    activeCanvasScale = prev;
+  }
+}
+
+export function canvasTex(w, h, draw, opts = {}) {
+  const scale = opts.scale ?? defaultScale;
+  const anisotropy = opts.anisotropy ?? defaultAnisotropy;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d'), w, h);
+  c.width = Math.max(1, Math.round(w * scale));
+  c.height = Math.max(1, Math.round(h * scale));
+  // Textures are read back by noise(), so keep them CPU-backed to avoid
+  // repeated GPU -> CPU readbacks on low-end devices.
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (scale !== 1) g.scale(scale, scale);
+  withCanvasScale(scale, () => draw(g, w, h));
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 16;
+  t.anisotropy = anisotropy;
   return t;
 }
 
@@ -27,11 +56,93 @@ export function repeatTex(t, x, y) {
   return t;
 }
 
-export function noise(g, w, h, n, a, c = '0,0,0') {
-  for (let i = 0; i < n; i++) {
-    g.fillStyle = `rgba(${c},${Math.random() * a})`;
-    g.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
+function parseRGB(c) {
+  if (Array.isArray(c)) return c;
+  const p = String(c).split(',');
+  return [
+    Math.min(255, Math.max(0, Number(p[0]) || 0)),
+    Math.min(255, Math.max(0, Number(p[1]) || 0)),
+    Math.min(255, Math.max(0, Number(p[2]) || 0)),
+  ];
+}
+
+// Alpha-blends random speckles directly into the pixel buffer in a single
+// getImageData/putImageData pass (much faster than thousands of fillRect calls
+// with freshly built rgba() strings). Fully transparent pixels are skipped so
+// clipped shapes (e.g. the jersey silhouettes) keep their cut-outs intact,
+// because putImageData ignores the current clip path.
+function blendSpeckles(g, w, h, n, a, c, sizeMin, sizeVar) {
+  const canvas = g.canvas;
+  if (!canvas || !n || n <= 0) return;
+  const cw = canvas.width;
+  const ch = canvas.height;
+  if (!cw || !ch) return;
+
+  let sx, sy, tx, ty;
+  if (typeof g.getTransform === 'function') {
+    const m = g.getTransform();
+    sx = Math.hypot(m.a, m.b);
+    sy = Math.hypot(m.c, m.d);
+    tx = m.e || 0;
+    ty = m.f || 0;
+  } else {
+    sx = w > 0 ? cw / w : 1;
+    sy = h > 0 ? ch / h : 1;
+    tx = 0;
+    ty = 0;
   }
+  if (!sx || !sy) return;
+
+  const rx = Math.max(0, Math.floor(tx));
+  const ry = Math.max(0, Math.floor(ty));
+  const rw = Math.min(cw, Math.ceil(tx + w * sx)) - rx;
+  const rh = Math.min(ch, Math.ceil(ty + h * sy)) - ry;
+  if (rw <= 0 || rh <= 0) return;
+
+  const img = g.getImageData(rx, ry, rw, rh);
+  const data = img.data;
+  const [cr, cg, cb] = parseRGB(c);
+  const rnd = Math.random;
+
+  // Lower-resolution canvases get proportionally fewer speckles so the grain
+  // density per texel matches the full-resolution texture.
+  const q = activeCanvasScale > 0 ? activeCanvasScale : 1;
+  const count = Math.max(1, Math.round(n * q * q));
+  const spanX = w * sx;
+  const spanY = h * sy;
+
+  for (let i = 0; i < count; i++) {
+    const al = (rnd() * a * 255) | 0;
+    if (al <= 0) continue;
+    const pw = Math.max(1, Math.round((sizeMin + rnd() * sizeVar) * sx));
+    const ph = Math.max(1, Math.round((sizeMin + rnd() * sizeVar) * sy));
+    const px = Math.floor(tx + rnd() * spanX) - rx;
+    const py = Math.floor(ty + rnd() * spanY) - ry;
+    const x0 = px < 0 ? 0 : px;
+    const y0 = py < 0 ? 0 : py;
+    const x1 = Math.min(rw, px + pw);
+    const y1 = Math.min(rh, py + ph);
+    if (x0 >= x1 || y0 >= y1) continue;
+
+    const inv = 255 - al;
+    const ra = cr * al;
+    const ga = cg * al;
+    const ba = cb * al;
+    for (let y = y0; y < y1; y++) {
+      let idx = (y * rw + x0) * 4;
+      for (let x = x0; x < x1; x++, idx += 4) {
+        if (data[idx + 3] === 0) continue;
+        data[idx] = ((data[idx] * inv + ra + 127) / 255) | 0;
+        data[idx + 1] = ((data[idx + 1] * inv + ga + 127) / 255) | 0;
+        data[idx + 2] = ((data[idx + 2] * inv + ba + 127) / 255) | 0;
+      }
+    }
+  }
+  g.putImageData(img, rx, ry);
+}
+
+export function noise(g, w, h, n, a, c = '0,0,0') {
+  blendSpeckles(g, w, h, n, a, c, 1, 2);
 }
 
 export function grain(g, w, h, base, vertical = true) {
@@ -63,10 +174,7 @@ export function ballTex() {
   return canvasTex(512, 256, (b) => {
     b.fillStyle = '#e0621c';
     b.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 5000; i++) {
-      b.fillStyle = `rgba(0,0,0,${Math.random() * 0.18})`;
-      b.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
-    }
+    blendSpeckles(b, 512, 256, 5000, 0.18, '0,0,0', 2, 0);
     b.strokeStyle = '#1a0d05';
     b.lineWidth = 6;
     b.beginPath();
@@ -230,11 +338,13 @@ function drawCoverImage(g, img, dx, dy, dw, dh) {
 }
 
 export function polaroidMat(photo) {
+  const scale = defaultScale;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 600;
-  const g = c.getContext('2d');
-  const render = (img) => {
+  c.width = Math.max(1, Math.round(512 * scale));
+  c.height = Math.max(1, Math.round(600 * scale));
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (scale !== 1) g.scale(scale, scale);
+  const render = (img) => withCanvasScale(scale, () => {
     g.fillStyle = '#f5f1e6';
     g.fillRect(0, 0, 512, 600);
     noise(g, 512, 600, 1800, 0.04);
@@ -250,11 +360,11 @@ export function polaroidMat(photo) {
     g.font = '42px "Segoe Print","Bradley Hand","Comic Sans MS",cursive';
     g.textAlign = 'center';
     g.fillText(photo.caption || '', 256, 554);
-  };
+  });
   render(null);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
+  tex.anisotropy = defaultAnisotropy;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 });
   if (photo.src) {
     const img = new Image();
@@ -269,14 +379,16 @@ export function polaroidMat(photo) {
 }
 
 export function framedPhotoMat(photo) {
+  const scale = defaultScale;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 512;
+  c.width = Math.max(1, Math.round(512 * scale));
+  c.height = Math.max(1, Math.round(512 * scale));
   const g = c.getContext('2d');
+  if (scale !== 1) g.scale(scale, scale);
   drawFallbackPhoto(g, 512, photo.fallbackKind);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
+  tex.anisotropy = defaultAnisotropy;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 });
   if (photo.src) {
     const img = new Image();
@@ -322,7 +434,10 @@ function arcText(g, t, cx, cy, r, size, fill, stroke, sw) {
   });
 }
 
-export function createRoomTextures() {
+export function createRoomTextures(opts = {}) {
+  if (opts && (opts.anisotropy !== undefined || opts.scale !== undefined)) {
+    setTextureDefaults(opts);
+  }
   const woodTex = canvasTex(1024, 1024, (g, w, h) => grain(g, w, h, '#7b4a24'));
   const doorTex = canvasTex(1024, 1536, (g, w, h) => {
     grain(g, w, h, '#6f4120');

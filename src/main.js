@@ -21,56 +21,88 @@ function showToast(msg) {
 }
 
 let room = null;
+let roomUnavailable = false;
+
 const panel = createPanel(panelRoot, {
   onClose: () => {
     room?.resetToBrowse();
     if (location.hash) history.replaceState(null, '', location.pathname);
+    // Resume the locker room only when it is actually the visible view.
+    if (!document.body.classList.contains('mode-2d')) room?.setPaused(false);
   },
   onToast: showToast,
 });
 
+/**
+ * Open a panel section and pause the locker room behind it so the locker room
+ * and the Story globe never render at the same time.
+ */
+function openPanel(sectionId) {
+  if (!sectionId) return;
+  room?.setPaused(true);
+  panel.open(sectionId);
+  if (panel.isOpen()) {
+    history.replaceState(null, '', `#${sectionId}`);
+  }
+}
+
 function setMode2D(enabled) {
   document.body.classList.toggle('mode-2d', enabled);
-  room?.setPaused(enabled);
+  // Keep the room paused while it is hidden (2D mode) or covered by the panel.
+  room?.setPaused(enabled || panel.isOpen());
   if (viewToggle) {
     viewToggle.textContent = enabled ? '3D Locker Room' : '2D View';
     viewToggle.setAttribute('aria-pressed', String(enabled));
   }
 }
 
-const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-if (prefersReduced) {
-  setMode2D(true);
+/**
+ * Create the 3D locker room on demand. When the page boots in 2D mode
+ * (prefers-reduced-motion), no WebGL context is created until the user asks
+ * for the 3D view.
+ */
+function ensureRoom() {
+  if (room || roomUnavailable) return room;
+  try {
+    room = createLockerRoom(stage, {
+      photos: HANGING_PHOTOS,
+      frames: FRAMED_PHOTOS,
+      onSelectChange: (locker) => {
+        if (nm) nm.textContent = locker.label;
+      },
+      onOpenLocker: (locker, backToBrowse, markOpen) => {
+        if (locker.id === 'github') {
+          showToast('Opening github.com/pceba\u2026');
+          setTimeout(() => {
+            window.open(SITE_CONFIG.githubUrl, '_blank', 'noopener,noreferrer');
+            backToBrowse();
+          }, 650);
+          return;
+        }
+        setTimeout(() => {
+          openPanel(locker.id);
+          markOpen();
+        }, 900);
+      },
+    });
+    // Respect whichever view is active at the moment the room comes to life.
+    room.setPaused(document.body.classList.contains('mode-2d') || panel.isOpen());
+  } catch (err) {
+    room = null;
+    roomUnavailable = true;
+    console.warn('WebGL unavailable, falling back to 2D mode:', err);
+    setMode2D(true);
+    if (viewToggle) viewToggle.hidden = true;
+  }
+  return room;
 }
 
-try {
-  room = createLockerRoom(stage, {
-    photos: HANGING_PHOTOS,
-    frames: FRAMED_PHOTOS,
-    onSelectChange: (locker) => {
-      if (nm) nm.textContent = locker.label;
-    },
-    onOpenLocker: (locker, backToBrowse, markOpen) => {
-      if (locker.id === 'github') {
-        showToast('Opening github.com/pceba\u2026');
-        setTimeout(() => {
-          window.open(SITE_CONFIG.githubUrl, '_blank', 'noopener,noreferrer');
-          backToBrowse();
-        }, 650);
-        return;
-      }
-      setTimeout(() => {
-        panel.open(locker.id);
-        markOpen();
-        history.replaceState(null, '', `#${locker.id}`);
-      }, 900);
-    },
-  });
-  if (prefersReduced) room.setPaused(true);
-} catch (err) {
-  console.warn('WebGL unavailable, falling back to 2D mode:', err);
+const prefersReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+if (prefersReduced) {
+  // 2D-first boot: the 3D room is created lazily from the view toggle.
   setMode2D(true);
-  if (viewToggle) viewToggle.hidden = true;
+} else {
+  ensureRoom();
 }
 
 btnPrev?.addEventListener('click', () => room?.prev());
@@ -78,7 +110,14 @@ btnNext?.addEventListener('click', () => room?.next());
 btnOpen?.addEventListener('click', () => room?.openCurrent());
 
 viewToggle?.addEventListener('click', () => {
-  setMode2D(!document.body.classList.contains('mode-2d'));
+  const is2D = document.body.classList.contains('mode-2d');
+  if (is2D) {
+    // Switching 2D -> 3D: create the locker room on first use.
+    if (!ensureRoom()) return;
+    setMode2D(false);
+  } else {
+    setMode2D(true);
+  }
 });
 
 // 2D fallback locker buttons
@@ -88,8 +127,7 @@ document.querySelectorAll('[data-open-section]').forEach((btn) => {
     if (sec === 'github') {
       window.open(SITE_CONFIG.githubUrl, '_blank', 'noopener,noreferrer');
     } else if (sec) {
-      panel.open(sec);
-      history.replaceState(null, '', `#${sec}`);
+      openPanel(sec);
     }
   });
 });
@@ -109,5 +147,5 @@ window.addEventListener('keydown', (e) => {
 // Deep links (#projects or #story)
 const initialHash = location.hash.replace('#', '');
 if (initialHash === 'projects' || initialHash === 'story') {
-  panel.open(initialHash);
+  openPanel(initialHash);
 }

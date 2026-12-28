@@ -19,25 +19,49 @@ export const LOCKERS = [
 export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpenLocker }) {
   const W = () => Math.max(stage.clientWidth, 1);
   const H = () => Math.max(stage.clientHeight, 1);
-  const dpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
+
+  // Quality tier: `?quality=low|high` overrides; otherwise detect mobile / very low-end devices.
+  // Desktop stays on the full high-quality pipeline.
+  const qualityOverride = new URLSearchParams(window.location.search).get('quality');
+  const isMobileDevice =
+    !!window.matchMedia?.('(pointer: coarse)').matches
+    || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+    || window.innerWidth < 768;
+  const lowTier = qualityOverride === 'low' || (qualityOverride !== 'high' && (
+    isMobileDevice
+    || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)
+    || (navigator.deviceMemory && navigator.deviceMemory <= 2)
+  ));
+  const dpr = () => Math.min(window.devicePixelRatio || 1, lowTier ? 1.25 : 2.5);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), lowTier ? 4 : 16);
   renderer.setPixelRatio(dpr());
   renderer.setSize(W(), H());
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = lowTier ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+  if (lowTier) {
+    // Shadow map is only refreshed when a locker door actually moves (see tick()).
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
+  }
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   stage.prepend(renderer.domElement);
 
-  RectAreaLightUniformsLib.init();
+  if (!lowTier) RectAreaLightUniformsLib.init();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0907);
   scene.fog = new THREE.Fog(0x0b0907, 9, 18);
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment();
+  scene.environment = pmrem.fromScene(roomEnv, 0.04).texture;
+  roomEnv.dispose();
+  pmrem.dispose();
 
   const camera = new THREE.PerspectiveCamera(52, W() / H(), 0.05, 60);
-  const T = createRoomTextures();
+  const T = createRoomTextures({ anisotropy: maxAnisotropy, scale: lowTier ? 0.5 : 1 });
 
   const woodMat = new THREE.MeshStandardMaterial({ map: T.woodTex, bumpMap: T.woodTex, bumpScale: 1.5, roughness: 0.55 });
   const darkWood = new THREE.MeshStandardMaterial({ color: 0x2a1a10, roughness: 0.7, bumpMap: T.woodTex, bumpScale: 1 });
@@ -45,10 +69,12 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
   const brass = new THREE.MeshStandardMaterial({ color: 0xd9b25a, metalness: 1, roughness: 0.28 });
   const steel = new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 1, roughness: 0.35 });
 
-  const mk = (geo, mat, x, y, z, parent = scene) => {
+  // Room surfaces receive shadows; only real 3D objects cast them (pass `cast = true`).
+  const mk = (geo, mat, x, y, z, parent = scene, cast = false) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
-    m.castShadow = m.receiveShadow = true;
+    m.castShadow = cast;
+    m.receiveShadow = true;
     parent.add(m);
     return m;
   };
@@ -78,13 +104,22 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     const p = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.04, 0.35), new THREE.MeshBasicMaterial({ color: 0xfff1dc }));
     p.position.set(x, 4.58, -1.2);
     scene.add(p);
-    const ra = new THREE.RectAreaLight(0xffe6c4, 5, 1.6, 0.35);
-    ra.position.set(x, 4.55, -1.2);
-    ra.lookAt(x, 0, -1.4);
-    scene.add(ra);
+    if (!lowTier) {
+      const ra = new THREE.RectAreaLight(0xffe6c4, 5, 1.6, 0.35);
+      ra.position.set(x, 4.55, -1.2);
+      ra.lookAt(x, 0, -1.4);
+      scene.add(ra);
+    }
   });
+  if (lowTier) {
+    // Warm overhead fill instead of three RectAreaLights (LTC shader is the costliest light on mobile GPUs).
+    const ceilFill = new THREE.DirectionalLight(0xffe6c4, 1.15);
+    ceilFill.position.set(0, 4.4, 0.8);
+    ceilFill.target.position.set(0, 1.4, -3.0);
+    scene.add(ceilFill, ceilFill.target);
+  }
 
-  const carpet = mk(new THREE.CircleGeometry(1.55, 96), new THREE.MeshStandardMaterial({ map: T.carpetTex, bumpMap: T.carpetTex, bumpScale: 0.5, roughness: 1 }), 0, 0.004, -0.15);
+  const carpet = mk(new THREE.CircleGeometry(1.55, 64), new THREE.MeshStandardMaterial({ map: T.carpetTex, bumpMap: T.carpetTex, bumpScale: 0.5, roughness: 1 }), 0, 0.004, -0.15);
   carpet.rotation.x = -Math.PI / 2;
 
   // ---- lockers ----
@@ -97,13 +132,13 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     g.position.set(L.x, 0, Z0);
     scene.add(g);
     L.g = g;
-    const box = (w, h, d, x, y, z, m = woodMat) => {
-      const me = mk(new THREE.BoxGeometry(w, h, d), m, x, y, z, g);
+    const box = (w, h, d, x, y, z, m = woodMat, cast = true) => {
+      const me = mk(new THREE.BoxGeometry(w, h, d), m, x, y, z, g, cast);
       me.userData.i = i;
       clickables.push(me);
       return me;
     };
-    box(BW, BH, 0.04, 0, BH / 2, 0.02, darkWood);
+    box(BW, BH, 0.04, 0, BH / 2, 0.02, darkWood, false);
     box(0.06, BH, BD, -BW / 2 + 0.03, BH / 2, BD / 2);
     box(0.06, BH, BD, BW / 2 - 0.03, BH / 2, BD / 2);
     box(BW, 0.06, BD, 0, BH - 0.03, BD / 2);
@@ -127,11 +162,11 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     const door = mk(
       new RoundedBoxGeometry(BW - 0.03, BH - 0.05, 0.04, 2, 0.012),
       [woodMat, woodMat, woodMat, woodMat, doorMat, woodMat],
-      (BW - 0.03) / 2, BH / 2, 0.02, pivot
+      (BW - 0.03) / 2, BH / 2, 0.02, pivot, true
     );
     door.userData.i = i;
     clickables.push(door);
-    mk(new RoundedBoxGeometry(0.035, 0.24, 0.035, 2, 0.012), brass, BW - 0.13, 1.15, 0.065, pivot);
+    mk(new RoundedBoxGeometry(0.035, 0.24, 0.035, 2, 0.012), brass, BW - 0.13, 1.15, 0.065, pivot, true);
     [0.35, 1.95].forEach((y) => mk(new THREE.BoxGeometry(0.02, 0.12, 0.02), brass, 0.005, y, 0.01, pivot));
 
     L.light = new THREE.PointLight(0xffc27a, 0, 2.2, 2);
@@ -168,12 +203,12 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     tab.position.set(0, 1.05, 0.24);
     tab.rotation.x = -0.22;
     L.inner.add(tab);
-    mk(new RoundedBoxGeometry(0.56, 0.39, 0.02, 2, 0.01), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.4 }), 0, 0, 0, tab);
+    mk(new RoundedBoxGeometry(0.56, 0.39, 0.02, 2, 0.01), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.3, metalness: 0.4 }), 0, 0, 0, tab, true);
     const s = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.345), new THREE.MeshBasicMaterial({ map: scr, toneMapped: false }));
     s.position.z = 0.011;
     tab.add(s);
-    mk(new THREE.BoxGeometry(0.4, 0.02, 0.12), darkWood, 0, 0.82, 0.3, L.inner);
-    mk(new THREE.SphereGeometry(0.12, 48, 32), new THREE.MeshStandardMaterial({ map: T.ballTexture, bumpMap: T.ballTexture, bumpScale: 0.5, roughness: 0.65 }), 0.3, 0.24, 0.3, L.inner);
+    mk(new THREE.BoxGeometry(0.4, 0.02, 0.12), darkWood, 0, 0.82, 0.3, L.inner, true);
+    mk(new THREE.SphereGeometry(0.12, 32, 20), new THREE.MeshStandardMaterial({ map: T.ballTexture, bumpMap: T.ballTexture, bumpScale: 0.5, roughness: 0.65 }), 0.3, 0.24, 0.3, L.inner, true);
   }
 
   // Projects locker interior (4 sneaker boxes: Path, Daimiel, Beacon, Consulting Club)
@@ -196,7 +231,7 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       const b = mk(
         new THREE.BoxGeometry(0.52, 0.17, 0.36),
         [side, side, side, side, new THREE.MeshStandardMaterial({ map: ft, roughness: 0.75 }), side],
-        k % 2 ? 0.02 : -0.02, 0.12 + 0.085 + k * 0.172, 0.3, L.inner
+        k % 2 ? 0.02 : -0.02, 0.12 + 0.085 + k * 0.172, 0.3, L.inner, true
       );
       b.rotation.y = k % 2 ? 0.05 : -0.04;
     });
@@ -212,17 +247,17 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       L.pivot.add(m);
     });
     const gold = new THREE.MeshStandardMaterial({ color: 0xe8b64a, metalness: 1, roughness: 0.22 });
-    mk(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 24), darkWood, 0, 1.84, 0.3, L.inner);
-    mk(new THREE.CylinderGeometry(0.02, 0.03, 0.12, 12), gold, 0, 1.94, 0.3, L.inner);
+    mk(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 24), darkWood, 0, 1.84, 0.3, L.inner, true);
+    mk(new THREE.CylinderGeometry(0.02, 0.03, 0.12, 12), gold, 0, 1.94, 0.3, L.inner, true);
     mk(
       new THREE.LatheGeometry([[0.02, 0], [0.05, 0.03], [0.1, 0.12], [0.11, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 32),
-      gold, 0, 2.0, 0.3, L.inner
+      gold, 0, 2.0, 0.3, L.inner, true
     );
   }
 
   // ---- cloth jerseys ----
   function cloth(tex, w, h, seed, x, y, z) {
-    const geo = new THREE.PlaneGeometry(w, h, 56, 70);
+    const geo = new THREE.PlaneGeometry(w, h, lowTier ? 28 : 48, lowTier ? 36 : 60);
     const p = geo.attributes.position;
     const r = rng(seed);
     const folds = [...Array(6)].map(() => ({ k: 6 + r() * 16, ph: r() * 6, a: 0.004 + r() * 0.009, tilt: (r() - 0.5) * 3 }));
@@ -286,7 +321,7 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       const x = x0 + ((x1 - x0) * i) / 120;
       pts.push(new THREE.Vector3(x, yAt(x), zs));
     }
-    mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 240, 0.005, 6), new THREE.MeshStandardMaterial({ color: 0xe9dcc2, roughness: 1 }), 0, 0, 0);
+    mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), lowTier ? 64 : 96, 0.005, 6), new THREE.MeshStandardMaterial({ color: 0xe9dcc2, roughness: 1 }), 0, 0, 0);
     for (let s = 0; s <= scallops; s++) mk(new THREE.SphereGeometry(0.022, 10, 10), brass, x0 + ((x1 - x0) * s) / scallops, yTop, zs - 0.01);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8 });
     for (let i = 1; i < 22; i++) {
@@ -317,14 +352,14 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       mk(new THREE.BoxGeometry(w, h, 0.035), new THREE.MeshStandardMaterial({ color: 0x141414, roughness: 0.35, metalness: 0.3 }), x, y, ZW + 0.02);
       mk(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshStandardMaterial({ color: 0xf1ece0, roughness: 0.9 }), x, y, ZW + 0.039);
       mk(new THREE.PlaneGeometry(w - 0.12, h - 0.12), framedPhotoMat(frames[i]), x, y, ZW + 0.04);
-      mk(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0.05 }), x, y, ZW + 0.045).castShadow = false;
+      mk(new THREE.PlaneGeometry(w - 0.05, h - 0.05), new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.06, roughness: 0.05 }), x, y, ZW + 0.045);
     });
   }
 
   // ---- bench & props ----
-  mk(new RoundedBoxGeometry(7.4, 0.07, 0.42, 2, 0.02), woodMat, 0, 0.46, -1.75);
-  mk(new THREE.BoxGeometry(7.4, 0.05, 0.05), darkWood, 0, 0.4, -1.58);
-  [-3.4, -1.2, 1.2, 3.4].forEach((x) => mk(new THREE.BoxGeometry(0.05, 0.42, 0.36), new THREE.MeshStandardMaterial({ color: 0x1d1d1f, metalness: 0.8, roughness: 0.35 }), x, 0.21, -1.75));
+  mk(new RoundedBoxGeometry(7.4, 0.07, 0.42, 2, 0.02), woodMat, 0, 0.46, -1.75, scene, true);
+  mk(new THREE.BoxGeometry(7.4, 0.05, 0.05), darkWood, 0, 0.4, -1.58, scene, true);
+  [-3.4, -1.2, 1.2, 3.4].forEach((x) => mk(new THREE.BoxGeometry(0.05, 0.42, 0.36), new THREE.MeshStandardMaterial({ color: 0x1d1d1f, metalness: 0.8, roughness: 0.35 }), x, 0.21, -1.75, scene, true));
   ao(8, 1.0, 0, -1.75, 0.7);
   ao(14, 0.5, 0, -2.95, 0.5);
 
@@ -334,9 +369,9 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       noise(g, w, h, 5000, 0.1, '255,255,255');
       g.fillStyle = '#2a2c32'; g.fillRect(0, 118, w, 20);
     });
-    const bag = mk(new THREE.CapsuleGeometry(0.16, 0.52, 8, 24), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.75, bumpMap: T.fabricTex, bumpScale: 0.3 }), -0.85, 0.66, -1.75);
+    const bag = mk(new THREE.CapsuleGeometry(0.16, 0.52, 8, 24), new THREE.MeshStandardMaterial({ map: bt, roughness: 0.75, bumpMap: T.fabricTex, bumpScale: 0.3 }), -0.85, 0.66, -1.75, scene, true);
     bag.rotation.set(0, 0, Math.PI / 2);
-    mk(new THREE.TorusGeometry(0.12, 0.012, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }), -0.85, 0.8, -1.75);
+    mk(new THREE.TorusGeometry(0.12, 0.012, 8, 24, Math.PI), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.6 }), -0.85, 0.8, -1.75, scene, true);
     [['MADRID', '#c2410c', -1.05, 0.67, -0.08], ['K\u00d6LN', '#1d4ed8', -0.85, 0.68, 0.06], ['SINGAPORE', '#dc2626', -0.65, 0.66, -0.05]].forEach(([t, c, x, y, rz]) => {
       const st = canvasTex(128, 128, (g) => {
         g.fillStyle = c; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill();
@@ -354,23 +389,25 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
       g.fillStyle = '#f3f0ea'; g.fillRect(0, 0, w, h); noise(g, w, h, 9000, 0.12);
       g.fillStyle = '#c8551b'; g.fillRect(0, 200, w, 18); g.fillStyle = '#d9a748'; g.fillRect(0, 222, w, 5);
     });
-    mk(new RoundedBoxGeometry(0.42, 0.06, 0.3, 3, 0.025), new THREE.MeshStandardMaterial({ map: tw, roughness: 1, bumpMap: tw, bumpScale: 2 }), 1.05, 0.525, -1.72).rotation.y = 0.12;
-    mk(new RoundedBoxGeometry(0.42, 0.05, 0.3, 3, 0.022), new THREE.MeshStandardMaterial({ map: tw, roughness: 1, bumpMap: tw, bumpScale: 2 }), 1.05, 0.58, -1.72).rotation.y = 0.05;
+    mk(new RoundedBoxGeometry(0.42, 0.06, 0.3, 3, 0.025), new THREE.MeshStandardMaterial({ map: tw, roughness: 1, bumpMap: tw, bumpScale: 2 }), 1.05, 0.525, -1.72, scene, true).rotation.y = 0.12;
+    mk(new RoundedBoxGeometry(0.42, 0.05, 0.3, 3, 0.022), new THREE.MeshStandardMaterial({ map: tw, roughness: 1, bumpMap: tw, bumpScale: 2 }), 1.05, 0.58, -1.72, scene, true).rotation.y = 0.05;
   }
   {
-    const bm = new THREE.MeshPhysicalMaterial({ color: 0x2b6cb0, roughness: 0.15, transmission: 0.6, thickness: 0.05, transparent: true, opacity: 0.85 });
-    mk(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 24), bm, 1.75, 0.6, -1.7);
-    mk(new THREE.CylinderGeometry(0.025, 0.03, 0.035, 24), new THREE.MeshStandardMaterial({ color: 0x111111 }), 1.75, 0.715, -1.7);
+    // Translucent standard material instead of MeshPhysicalMaterial transmission: a single
+    // transmission > 0 mesh forces Three.js to render the whole opaque scene a second time per frame.
+    const bm = new THREE.MeshStandardMaterial({ color: 0x2b6cb0, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.72 });
+    mk(new THREE.CylinderGeometry(0.035, 0.035, 0.2, 24), bm, 1.75, 0.6, -1.7, scene, true);
+    mk(new THREE.CylinderGeometry(0.025, 0.03, 0.035, 24), new THREE.MeshStandardMaterial({ color: 0x111111 }), 1.75, 0.715, -1.7, scene, true);
   }
   const sneaker = (x, z, ry, col) => {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
     g.rotation.y = ry;
     scene.add(g);
-    mk(new RoundedBoxGeometry(0.3, 0.04, 0.11, 2, 0.015), new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }), 0, 0.02, 0, g);
-    const up = mk(new THREE.SphereGeometry(0.07, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 }), 0.02, 0.035, 0, g);
+    mk(new RoundedBoxGeometry(0.3, 0.04, 0.11, 2, 0.015), new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }), 0, 0.02, 0, g, true);
+    const up = mk(new THREE.SphereGeometry(0.07, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 }), 0.02, 0.035, 0, g, true);
     up.scale.set(2, 1.2, 0.78);
-    mk(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 }), -0.07, 0.09, 0, g);
+    mk(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 16), new THREE.MeshStandardMaterial({ color: col, roughness: 0.55 }), -0.07, 0.09, 0, g, true);
   };
   sneaker(2.3, -1.85, 0.3, 0x12173f);
   sneaker(2.55, -1.72, 0.1, 0x12173f);
@@ -378,7 +415,7 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
   sneaker(-2.15, -1.9, -0.4, 0xcb2f2a);
   ao(0.9, 0.6, 2.42, -1.78, 0.5, 0.004);
   ao(0.9, 0.6, -2.28, -1.84, 0.5, 0.004);
-  mk(new THREE.SphereGeometry(0.12, 48, 32), new THREE.MeshStandardMaterial({ map: T.ballTexture, bumpMap: T.ballTexture, bumpScale: 0.5, roughness: 0.65 }), 1.6, 0.12, -0.9);
+  mk(new THREE.SphereGeometry(0.12, 32, 20), new THREE.MeshStandardMaterial({ map: T.ballTexture, bumpMap: T.ballTexture, bumpScale: 0.5, roughness: 0.65 }), 1.6, 0.12, -0.9, scene, true);
   ao(0.4, 0.4, 1.6, -0.9, 0.7, 0.005);
 
   // ---- lights ----
@@ -387,9 +424,9 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
   key.position.set(0.5, 4.4, 1.8);
   key.target.position.set(0, 1, -3);
   key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.mapSize.set(lowTier ? 1024 : 2048, lowTier ? 1024 : 2048);
   key.shadow.bias = -0.0004;
-  key.shadow.radius = 4;
+  key.shadow.radius = lowTier ? 2 : 4;
   scene.add(key, key.target);
   [-1.32, 1.32].forEach((x) => {
     const s = new THREE.SpotLight(0xffd29a, 14, 0, 0.32, 0.75, 2);
@@ -411,14 +448,17 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     }
   });
 
-  // ---- MSAA post-processing ----
-  const rt = new THREE.WebGLRenderTarget(W() * dpr(), H() * dpr(), { samples: 4 });
-  const composer = new EffectComposer(renderer, rt);
-  composer.setPixelRatio(dpr());
-  composer.setSize(W(), H());
-  composer.addPass(new RenderPass(scene, camera));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(W(), H()), 0.14, 0.45, 0.97));
-  composer.addPass(new OutputPass());
+  // ---- MSAA post-processing (desktop only; low tier renders straight to the canvas) ----
+  let composer = null;
+  if (!lowTier) {
+    const rt = new THREE.WebGLRenderTarget(W() * dpr(), H() * dpr(), { samples: 4 });
+    composer = new EffectComposer(renderer, rt);
+    composer.setPixelRatio(dpr());
+    composer.setSize(W(), H());
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(W(), H()), 0.14, 0.45, 0.97));
+    composer.addPass(new OutputPass());
+  }
 
   // ---- interaction ----
   let sel = 1;
@@ -484,8 +524,10 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     const w = W(), h = H();
     renderer.setPixelRatio(dpr());
     renderer.setSize(w, h);
-    composer.setPixelRatio(dpr());
-    composer.setSize(w, h);
+    if (composer) {
+      composer.setPixelRatio(dpr());
+      composer.setSize(w, h);
+    }
     camera.aspect = w / h;
     camera.fov = w < 640 ? 64 : 52;
     camera.updateProjectionMatrix();
@@ -506,9 +548,13 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
   const look = lookT(LK[sel], false);
   const clock = new THREE.Clock();
 
+  // True pause/resume: stop scheduling rAF while paused or hidden so nothing burns CPU/battery.
+  let rafId = 0;
+  const shouldRun = () => !paused && !document.hidden;
+
   function tick() {
-    requestAnimationFrame(tick);
-    if (paused) return;
+    rafId = 0;
+    if (!shouldRun()) return;
     const dt = Math.min(clock.getDelta(), 0.05);
     const t = clock.elapsedTime;
     const k = 1 - Math.exp(-dt * 3);
@@ -520,20 +566,46 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     camera.position.copy(cam);
     camera.lookAt(look);
 
+    let doorMoving = false;
     LK.forEach((l, i) => {
       const on = i === sel;
       const target = on ? (inside ? 1.95 : 0.36 + Math.sin(t * 2) * 0.03) : 0;
+      // Threshold 0.025 avoids re-rendering the shadow map every frame for the subtle idle sway,
+      // while still updating smoothly during locker selection and door opening/closing.
+      if (Math.abs(target - l.ang) > 0.025) doorMoving = true;
       l.ang += (target - l.ang) * k * 1.4;
       l.pivot.rotation.y = -l.ang;
       l.light.intensity += ((on ? (inside ? 6 : 2.5) : 0) - l.light.intensity) * k;
       l.plate.material.emissiveIntensity += ((on ? 0.45 : 0.04) - l.plate.material.emissiveIntensity) * k;
     });
+    // Low tier: shadow map is static unless a locker door is actually swinging.
+    if (lowTier && doorMoving) renderer.shadowMap.needsUpdate = true;
 
     grizzly.rotation.z = 0.015 + Math.sin(t * 0.7) * 0.012;
     atleti.rotation.z = -0.012 + Math.sin(t * 0.6 + 1) * 0.01;
-    composer.render();
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
+
+    rafId = requestAnimationFrame(tick);
   }
-  tick();
+
+  const startLoop = () => {
+    if (rafId || !shouldRun()) return;
+    clock.getDelta(); // discard time spent paused/hidden
+    rafId = requestAnimationFrame(tick);
+  };
+  const stopLoop = () => {
+    if (!rafId) return;
+    cancelAnimationFrame(rafId);
+    rafId = 0;
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLoop();
+    else if (!paused) startLoop();
+  });
+
+  startLoop();
   onSelectChange?.(LK[sel]);
 
   return {
@@ -542,7 +614,11 @@ export function createLockerRoom(stage, { photos, frames, onSelectChange, onOpen
     next: () => select(sel + 1),
     openCurrent,
     resetToBrowse,
-    setPaused: (v) => { paused = v; },
+    setPaused: (v) => {
+      paused = !!v;
+      if (shouldRun()) startLoop();
+      else stopLoop();
+    },
     getSelected: () => LK[sel],
   };
 }

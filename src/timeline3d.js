@@ -232,6 +232,22 @@ function buildCityMarker(cityKey) {
 }
 
 /**
+ * Heuristic for low-end mobile hardware: touch-first devices, small screens,
+ * or modest CPU/RAM. Used only to cap the render pixel ratio.
+ */
+function detectLowTier() {
+  const coarsePointer =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  const mobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+  const narrowViewport = (window.innerWidth || 0) > 0 && window.innerWidth < 768;
+  const cores = Number(navigator.hardwareConcurrency) || 0;
+  const memory = Number(navigator.deviceMemory) || 0;
+  return Boolean(
+    coarsePointer || mobileUA || narrowViewport || (cores > 0 && cores <= 2) || (memory > 0 && memory <= 2),
+  );
+}
+
+/**
  * Mount the interactive 3D route globe onto `canvas`.
  *
  * @param {HTMLCanvasElement} canvas
@@ -257,7 +273,9 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     return noop;
   }
 
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const isLowTier = detectLowTier();
+  const getDpr = () => Math.min(window.devicePixelRatio || 1, isLowTier ? 1.25 : 2);
+  renderer.setPixelRatio(getDpr());
   renderer.setClearColor(0x000000, 0);
 
   const scene = new THREE.Scene();
@@ -327,6 +345,9 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
   let disposed = false;
   let rafId = 0;
   let lastFrameTime = performance.now();
+  // The frame loop only runs while the page is visible and the canvas is on screen.
+  let pageVisible = !document.hidden;
+  let inViewport = true;
 
   function applyMarkerStyles(elapsedSec) {
     const pulse = (elapsedSec * 0.9) % 1;
@@ -364,6 +385,8 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     const parent = canvas.parentElement;
     const width = Math.max(1, Math.round(parent?.clientWidth || canvas.clientWidth || 260));
     const height = Math.max(1, Math.round(parent?.clientHeight || canvas.clientHeight || 260));
+    const dpr = getDpr();
+    if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
@@ -377,8 +400,32 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     renderer.render(scene, camera);
   }
 
+  function canAnimate() {
+    return !disposed && !reducedMotion && pageVisible && inViewport;
+  }
+
+  function stopLoop() {
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  }
+
+  function startLoop() {
+    if (!canAnimate() || rafId) return;
+    // Reset the clock on every (re)start so the first frame never sees a pause-sized delta.
+    lastFrameTime = performance.now();
+    rafId = window.requestAnimationFrame(animate);
+  }
+
+  function syncLoop() {
+    if (canAnimate()) startLoop();
+    else stopLoop();
+  }
+
   function animate(now) {
-    if (disposed) return;
+    rafId = 0;
+    if (!canAnimate()) return;
     rafId = window.requestAnimationFrame(animate);
 
     const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
@@ -468,17 +515,25 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
   function onMotionChange(event) {
     reducedMotion = Boolean(event.matches);
     if (reducedMotion) {
-      if (rafId) {
-        window.cancelAnimationFrame(rafId);
-        rafId = 0;
-      }
+      stopLoop();
       currentRotX = targetRotX;
       currentRotY = targetRotY;
       renderStaticFrame();
-    } else if (!rafId && !disposed) {
-      lastFrameTime = performance.now();
-      rafId = window.requestAnimationFrame(animate);
+    } else {
+      startLoop();
     }
+  }
+
+  function onVisibilityChange() {
+    pageVisible = !document.hidden;
+    syncLoop();
+  }
+
+  function onIntersectionChange(entries) {
+    const entry = entries[entries.length - 1];
+    if (!entry) return;
+    inViewport = entry.isIntersecting;
+    syncLoop();
   }
 
   canvas.addEventListener('pointerdown', onPointerDown);
@@ -486,6 +541,7 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
   window.addEventListener('pointerup', onPointerUp);
   window.addEventListener('pointercancel', onPointerUp);
   window.addEventListener('resize', resize);
+  document.addEventListener('visibilitychange', onVisibilityChange);
 
   if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'function') {
     reducedMotionQuery.addEventListener('change', onMotionChange);
@@ -497,23 +553,25 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     resizeObserver.observe(canvas.parentElement || canvas);
   }
 
+  let intersectionObserver = null;
+  if (typeof IntersectionObserver === 'function') {
+    intersectionObserver = new IntersectionObserver(onIntersectionChange, { threshold: 0 });
+    intersectionObserver.observe(canvas);
+  }
+
   resize();
 
   if (reducedMotion) {
     renderStaticFrame();
   } else {
-    lastFrameTime = performance.now();
-    rafId = window.requestAnimationFrame(animate);
+    startLoop();
   }
 
   function dispose() {
     if (disposed) return;
     disposed = true;
 
-    if (rafId) {
-      window.cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
+    stopLoop();
     if (dragResumeTimer) {
       window.clearTimeout(dragResumeTimer);
       dragResumeTimer = 0;
@@ -524,6 +582,7 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('resize', resize);
+    document.removeEventListener('visibilitychange', onVisibilityChange);
 
     if (reducedMotionQuery && typeof reducedMotionQuery.removeEventListener === 'function') {
       reducedMotionQuery.removeEventListener('change', onMotionChange);
@@ -531,6 +590,14 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
     if (resizeObserver) {
       resizeObserver.disconnect();
       resizeObserver = null;
+    }
+    if (intersectionObserver) {
+      intersectionObserver.disconnect();
+      intersectionObserver = null;
+    }
+    if (isDragging) {
+      isDragging = false;
+      canvas.classList.remove('is-dragging');
     }
 
     const disposedMaterials = new Set();
@@ -549,7 +616,14 @@ export function mountTimelineGlobe(canvas, { initialCity = 'singapore' } = {}) {
       }
     });
 
+    // Release GPU programs/buffers, then drop the WebGL context itself: Android
+    // browsers cap live contexts, so repeated Story open/close must free it.
     renderer.dispose();
+    try {
+      renderer.forceContextLoss();
+    } catch {
+      // Best-effort cleanup; the context will be GC'd with the canvas otherwise.
+    }
   }
 
   return { focusCity, dispose };
