@@ -1,480 +1,86 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pablo Ceballos</title>
-  <meta name="description" content="Pablo Ceballos Arenas — Computer Science &amp; Business in Madrid. Practical AI software, strategy, projects, and basketball.">
+  <meta name="description" content="Pablo Ceballos Arenas — Interactive 3D basketball locker room portfolio. Projects, story, and GitHub.">
   <meta property="og:title" content="Pablo Ceballos">
-  <meta property="og:description" content="AI, Data &amp; Strategy in Madrid.">
+  <meta property="og:description" content="Interactive 3D basketball locker room portfolio.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://pceba.github.io/">
-  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#0b0907">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;1,400;1,500&family=DM+Sans:wght@400;500&family=Syne:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="src/styles.css">
 
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem('pca-art-theme-v3');
-        document.documentElement.setAttribute('data-theme', saved || 'dark');
-      } catch (e) {
-        document.documentElement.setAttribute('data-theme', 'dark');
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
-    })();
+    }
   </script>
-
-  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="gallery-frame">
-    <!-- Top bar -->
-    <header class="topbar">
-      <a class="mark" href="#top">
-        <img class="mark-avatar" src="assets/img/portrait-warm.jpg" alt="Pablo Ceballos Arenas" width="32" height="32">
-        <span>Pablo Ceballos</span>
-      </a>
+  <main class="stage" id="stage" aria-label="Interactive 3D Locker Room Portfolio">
+    <div class="vig" aria-hidden="true"></div>
 
-      <nav class="top-right" aria-label="Primary">
-        <a href="#projects">Projects</a>
-        <a href="#story">Story</a>
-        <a href="https://www.linkedin.com/in/pablo-ceballos-arenas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-        <a href="https://github.com/pceba" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <button type="button" class="mode-switch" id="theme-toggle" aria-label="Toggle light or dark theme">
-          <span id="theme-label">Light</span>
-        </button>
-      </nav>
+    <header class="brand">
+      <h1>Pablo Ceballos</h1>
     </header>
 
-    <!-- Hero + 3D Globe -->
-    <section id="top" class="stage-section">
-      <div class="title-block">
-        <h1>
-          AI, Data <em>&amp;</em> Strategy.
-        </h1>
-        <p class="intro-text">
-          I&rsquo;m Pablo, finishing a Double Degree in Computer Science and Business in Madrid after exchange semesters in Cologne and Singapore. I like building practical software with AI, understanding the business behind the code, and spending way too much time playing basketball and following the NBA.
-        </p>
-      </div>
+    <div class="top-actions">
+      <button type="button" id="view-toggle" class="pill-btn" aria-pressed="false">2D View</button>
+    </div>
 
-      <!-- 3D Globe Stage -->
-      <div class="artwork-wrap">
-        <canvas id="art-canvas" aria-label="Interactive 3D globe showing Madrid, Cologne, and Singapore. Drag to spin."></canvas>
+    <nav class="chooser" aria-label="Locker navigation">
+      <button type="button" id="btn-prev" aria-label="Previous locker">&lsaquo;</button>
+      <button type="button" class="name" id="btn-open">
+        <b id="locker-name">PROJECTS</b>
+        <small>press Enter or click to open</small>
+      </button>
+      <button type="button" id="btn-next" aria-label="Next locker">&rsaquo;</button>
+    </nav>
 
-        <div class="art-hud-top">
-          <div class="city-pills" role="group" aria-label="Focus city on globe">
-            <button type="button" class="city-pill" data-focus-city="madrid">Madrid</button>
-            <button type="button" class="city-pill" data-focus-city="cologne">Cologne</button>
-            <button type="button" class="city-pill" data-focus-city="singapore">Singapore</button>
-          </div>
-          <button type="button" class="art-action" id="art-reset">Reset</button>
-        </div>
+    <div class="kbd-hints" aria-hidden="true">
+      <span><kbd>&larr;</kbd><kbd>&rarr;</kbd> Select</span>
+      <span><kbd>Enter</kbd> Open</span>
+      <span><kbd>Esc</kbd> Back</span>
+    </div>
 
-        <div class="art-hud-bottom">
-          <span class="art-caption">Drag to spin &mdash; Madrid, Cologne &amp; Singapore</span>
+    <!-- Accessible 2D fallback (shown for prefers-reduced-motion or 2D View toggle) -->
+    <section class="fallback-2d" aria-label="Portfolio sections">
+      <div class="fallback-inner">
+        <p class="fallback-eyebrow">Locker Room</p>
+        <h2>Choose a locker</h2>
+        <div class="fallback-grid">
+          <button type="button" class="fallback-card" data-open-section="github">
+            <span class="fallback-num">01</span>
+            <strong>GitHub &nearr;</strong>
+            <span>Repositories, voice AI &amp; open-source code</span>
+          </button>
+          <button type="button" class="fallback-card" data-open-section="projects">
+            <span class="fallback-num">02</span>
+            <strong>Projects</strong>
+            <span>Path, Daimiel, Beacon &amp; CUNEF Consulting Club</span>
+          </button>
+          <button type="button" class="fallback-card" data-open-section="story">
+            <span class="fallback-num">03</span>
+            <strong>My Story</strong>
+            <span>Madrid &rarr; Cologne &rarr; Singapore, experience &amp; basketball</span>
+          </button>
         </div>
       </div>
     </section>
+  </main>
 
-    <!-- Alive Interactive Timeline (2022 - 2027) -->
-    <section class="timeline-section" aria-label="Interactive timeline 2022 to 2027">
-      <div class="timeline-card">
-        <div class="timeline-head">
-          <div class="timeline-head-left">
-            <span class="timeline-label">Timeline</span>
-            <span class="timeline-swipe-hint">&larr; Swipe</span>
-          </div>
-          <button type="button" class="play-btn" id="tl-play" aria-pressed="false">
-            <span class="play-icon" aria-hidden="true">&#9654;</span>
-            <span id="tl-play-label">Play journey</span>
-          </button>
-        </div>
+  <div id="panel-root"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-        <div class="timeline-scroll" id="timeline-scroll">
-          <svg class="timeline-svg" viewBox="0 0 920 225" role="img" aria-label="Chronological timeline from CUNEF Madrid in 2022 through Cologne, Kearney, Consulting Club, Oliver Wyman, Singapore, to Graduation in May 2027">
-            <!-- Base track -->
-            <line class="tl-track" x1="56" y1="112" x2="872" y2="112" />
-            <!-- Animated live progress beam -->
-            <line class="tl-progress" id="tl-progress" x1="56" y1="112" x2="728" y2="112" />
-
-            <!-- Year ticks & labels -->
-            <g class="tl-years">
-              <line x1="112" y1="108" x2="112" y2="116" />
-              <text x="112" y="136">2023</text>
-
-              <line x1="274" y1="108" x2="274" y2="116" />
-              <text x="274" y="136">2024</text>
-
-              <line x1="436" y1="108" x2="436" y2="116" />
-              <text x="436" y="136">2025</text>
-
-              <line x1="598" y1="108" x2="598" y2="116" />
-              <text x="598" y="136">2026</text>
-
-              <line x1="760" y1="108" x2="760" y2="116" />
-              <text x="760" y="136">2027</text>
-            </g>
-
-            <!-- Duration bars on track -->
-            <line class="tl-bar tl-study" x1="382" y1="112" x2="436" y2="112" />
-            <line class="tl-bar tl-work" x1="504" y1="112" x2="532" y2="112" />
-            <line class="tl-bar tl-work" x1="666" y1="112" x2="694" y2="112" />
-            <line class="tl-bar tl-now" x1="696" y1="112" x2="760" y2="112" />
-
-            <!-- 1. CUNEF, Madrid (Sep 2022) -->
-            <g class="tl-node" tabindex="0" data-tl-index="0" data-tl-x="58" data-tl-city="madrid" data-tl-drawer="drawer-edu" data-tl-note="Started the Double Degree in Computer Science and Business Administration at CUNEF in Madrid (Sep 2022).">
-              <line class="tl-stem" x1="58" y1="106" x2="58" y2="66" />
-              <circle class="tl-active-ring" cx="58" cy="112" r="12" />
-              <circle class="tl-dot-ring tl-study-dot" cx="58" cy="112" r="5" />
-              <text class="tl-title" x="58" y="38" text-anchor="start">CUNEF, Madrid</text>
-              <text class="tl-sub" x="58" y="55" text-anchor="start">Double degree, 2022</text>
-            </g>
-
-            <!-- 2. Cologne (Sep - Dec 2024) -->
-            <g class="tl-node" tabindex="0" data-tl-index="1" data-tl-x="409" data-tl-city="cologne" data-tl-drawer="drawer-edu" data-tl-note="Exchange semester at CBS International Business School in Cologne (Fall 2024), finishing with a 91/100 academic score.">
-              <line class="tl-stem" x1="409" y1="118" x2="409" y2="162" />
-              <circle class="tl-active-ring" cx="409" cy="112" r="12" />
-              <circle class="tl-dot-ring tl-study-dot" cx="409" cy="112" r="5" />
-              <text class="tl-title" x="409" y="182" text-anchor="middle">Cologne</text>
-              <text class="tl-sub" x="409" y="199" text-anchor="middle">CBS exchange, 2024</text>
-            </g>
-
-            <!-- 3. Kearney (Jun - Jul 2025) -->
-            <g class="tl-node" tabindex="0" data-tl-index="2" data-tl-x="518" data-tl-city="madrid" data-tl-drawer="drawer-kearney" data-tl-note="Business Analyst Intern at Kearney (Summer 2025): B2B logistics software commercialisation, 5+ C-suite interviews, and 150+ carriers segmented.">
-              <line class="tl-stem" x1="518" y1="106" x2="518" y2="66" />
-              <circle class="tl-active-ring" cx="518" cy="112" r="12" />
-              <circle class="tl-dot-solid tl-work-dot" cx="518" cy="112" r="5" />
-              <text class="tl-title" x="518" y="38" text-anchor="middle">Kearney</text>
-              <text class="tl-sub" x="518" y="55" text-anchor="middle">BA intern, 2025</text>
-            </g>
-
-            <!-- 4. Consulting Club (Sep 2025) -->
-            <g class="tl-node" tabindex="0" data-tl-index="3" data-tl-x="548" data-tl-city="madrid" data-tl-drawer="drawer-club" data-tl-note="Founded the CUNEF Consulting Club (Sep 2025), growing the community past 400+ members with firm events, alumni panels, and case prep.">
-              <line class="tl-stem" x1="548" y1="118" x2="548" y2="162" />
-              <circle class="tl-active-ring" cx="548" cy="112" r="12" />
-              <circle class="tl-dot-ring tl-club-dot" cx="548" cy="112" r="5" />
-              <text class="tl-title" x="548" y="182" text-anchor="middle">Consulting Club</text>
-              <text class="tl-sub" x="548" y="199" text-anchor="middle">Founded, 2025</text>
-            </g>
-
-            <!-- 5. Oliver Wyman (Jun - Jul 2026) -->
-            <g class="tl-node" tabindex="0" data-tl-index="4" data-tl-x="680" data-tl-city="madrid" data-tl-drawer="drawer-ow" data-tl-note="Data &amp; Analytics Intern at Oliver Wyman (Summer 2026): built solo an internal credit risk Streamlit app in 6 weeks with Codex plus Tier-1 German bank CCF data checks.">
-              <line class="tl-stem" x1="680" y1="106" x2="680" y2="66" />
-              <circle class="tl-active-ring" cx="680" cy="112" r="12" />
-              <circle class="tl-dot-solid tl-work-dot" cx="680" cy="112" r="5" />
-              <text class="tl-title" x="680" y="38" text-anchor="middle">Oliver Wyman</text>
-              <text class="tl-sub" x="680" y="55" text-anchor="middle">D&amp;A intern, 2026</text>
-            </g>
-
-            <!-- 6. Singapore (Aug - Dec 2026, Now) -->
-            <g class="tl-node is-now is-active" tabindex="0" data-tl-index="5" data-tl-x="728" data-tl-city="singapore" data-tl-drawer="drawer-edu" data-tl-note="Exchange semester at Singapore Management University (Fall 2026): Financial Analytics in Python, Data Analytics with R, and Digital Business.">
-              <line class="tl-stem" x1="728" y1="118" x2="728" y2="162" />
-              <circle class="tl-now-pulse" cx="728" cy="112" r="13" />
-              <circle class="tl-active-ring" cx="728" cy="112" r="12" />
-              <circle class="tl-dot-solid tl-now-dot" cx="728" cy="112" r="5.5" />
-              <text class="tl-title tl-now-text" x="728" y="182" text-anchor="middle">Singapore</text>
-              <text class="tl-sub" x="728" y="199" text-anchor="middle">SMU exchange, now</text>
-            </g>
-
-            <!-- 7. Graduation (May 2027) -->
-            <g class="tl-node" tabindex="0" data-tl-index="6" data-tl-x="818" data-tl-city="madrid" data-tl-drawer="drawer-edu" data-tl-note="Graduating from CUNEF in May 2027 with a Computer Science thesis focused on machine learning, AI, and neural networks.">
-              <line class="tl-stem" x1="818" y1="106" x2="818" y2="66" />
-              <circle class="tl-active-ring" cx="818" cy="112" r="12" />
-              <circle class="tl-dot-ring tl-study-dot" cx="818" cy="112" r="5" />
-              <text class="tl-title" x="818" y="38" text-anchor="middle">Graduation</text>
-              <text class="tl-sub" x="818" y="55" text-anchor="middle">May 2027</text>
-            </g>
-          </svg>
-        </div>
-
-        <!-- Live Milestone Spotlight -->
-        <div class="tl-spotlight" id="tl-spotlight" aria-live="polite">
-          Exchange semester at Singapore Management University (Fall 2026): Financial Analytics in Python, Data Analytics with R, and Digital Business.
-        </div>
-
-        <div class="timeline-legend" aria-label="Timeline legend">
-          <span class="leg-item"><i class="leg-line leg-work"></i>Work</span>
-          <span class="leg-item"><i class="leg-line leg-study"></i>Study</span>
-          <span class="leg-item"><i class="leg-ring leg-club"></i>Club</span>
-          <span class="leg-item"><i class="leg-line leg-now"></i>Now</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- Selected Projects Corner -->
-    <section id="projects" class="projects-section" aria-label="Selected projects">
-      <div class="section-bar">
-        <h2>Things I&rsquo;ve built</h2>
-        <span class="section-note">Side projects across voice AI, mobile apps, and web</span>
-      </div>
-
-      <div class="projects-grid">
-        <!-- 1. NBA Morning Voice Agent -->
-        <article class="project-card">
-          <div class="project-top">
-            <div class="project-icon icon-nba" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-                <circle cx="18" cy="18" r="13"></circle>
-                <path d="M5 18h26M18 5v26M9.5 8.5c4.5 5 4.5 14 0 19M26.5 8.5c-4.5 5-4.5 14 0 19"></path>
-              </svg>
-            </div>
-            <a class="project-link" href="https://github.com/pceba/nba-agent" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
-          </div>
-          <h3>NBA Morning Voice Agent</h3>
-          <p>
-            Real-time streaming voice agent on a $0 stack combining live ESPN NBA data, DuckDB analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 102 automated tests.
-          </p>
-          <span class="project-stack">Python, FastAPI, DuckDB, WebSockets, Hybrid RAG</span>
-        </article>
-
-        <!-- 2. Beacon -->
-        <article class="project-card">
-          <div class="project-top">
-            <div class="project-icon icon-img">
-              <img src="assets/logos/beacon-logo.png" alt="Beacon logo" width="36" height="36">
-            </div>
-            <a class="project-link" href="https://github.com/pceba/Beacon" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
-          </div>
-          <h3>Beacon</h3>
-          <p>
-            Personal Android and web app unifying habits, workouts with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, backed by an AI assistant and a remote Claude MCP server.
-          </p>
-          <span class="project-stack">React Native (Expo), TypeScript, Supabase, MCP</span>
-        </article>
-
-        <!-- 3. Path -->
-        <article class="project-card">
-          <div class="project-top">
-            <div class="project-icon icon-img">
-              <img src="assets/logos/path-logo.svg" alt="Path logo" width="36" height="36">
-            </div>
-            <span class="project-badge">Pre-launch</span>
-          </div>
-          <h3>Path</h3>
-          <p>
-            Free career guide in Spanish for university students targeting consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship, featuring cited guides and an on-device Rust/WebAssembly CV matcher.
-          </p>
-          <span class="project-stack">Next.js 16, TypeScript, Rust / WASM, Supabase</span>
-        </article>
-
-        <!-- 4. Agents Lab -->
-        <article class="project-card">
-          <div class="project-top">
-            <div class="project-icon icon-lab" aria-hidden="true">
-              <svg viewBox="0 0 36 36" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="9" cy="18" r="3.5"></circle>
-                <circle cx="27" cy="10" r="3.5"></circle>
-                <circle cx="27" cy="26" r="3.5"></circle>
-                <path d="M12.2 16.5L23.8 11.5M12.2 19.5L23.8 24.5"></path>
-              </svg>
-            </div>
-            <a class="project-link" href="https://github.com/pceba/agents-lab" target="_blank" rel="noopener noreferrer">GitHub &#8599;</a>
-          </div>
-          <h3>Agents Lab</h3>
-          <p>
-            Zero-cost local LLM engineering sandbox running on Ollama to test evaluation harnesses, latency and quality metrics, MCP servers, and system design patterns without paid API dependencies.
-          </p>
-          <span class="project-stack">Python, Ollama, Evals, MCP</span>
-        </article>
-      </div>
-    </section>
-
-    <!-- Visual Chapters / Experience & Story -->
-    <section id="story" class="index-section" aria-label="Experience and background">
-      <div class="section-bar">
-        <h2>Experience &amp; chapters</h2>
-        <span class="section-note">Tap any row to open details and photos</span>
-      </div>
-
-      <div class="index-list">
-
-        <!-- Oliver Wyman -->
-        <article class="index-item" id="drawer-ow">
-          <button type="button" class="index-trigger" aria-expanded="false">
-            <span class="item-left">
-              <span class="logo-chip logo-wide">
-                <img class="brand-svg" src="assets/logos/oliver-wyman.svg" alt="Oliver Wyman">
-              </span>
-              <span class="item-main">
-                <span class="item-title">Oliver Wyman</span>
-                <span class="item-tag">Internal AI risk tool &amp; Tier-1 German bank</span>
-              </span>
-            </span>
-            <span class="item-right">
-              <span class="item-year">2026</span>
-              <span class="item-plus" aria-hidden="true">+</span>
-            </span>
-          </button>
-          <div class="index-drawer" hidden>
-            <p>
-              <strong>Data &amp; Analytics Consulting Intern (Jun to Jul 2026, Madrid).</strong> I was given high-level direction to build an internal Streamlit application for credit risk model development and built it solo in 6 weeks using AI coding agents (Codex). It brings factor analysis, variable importance, and decision-tree portfolio segmentation into one place, includes an OpenAI API chatbot, and prototypes automated Word documentation referencing EBA guidelines.
-            </p>
-            <p>
-              I became the go-to person for the tool internally, demoing it to principals and partners and iterating on their feedback. For 4 of those weeks I split my time with a Tier-1 German bank engagement, running data quality checks and outlier reviews to support CCF regulatory model development under tight deadlines.
-            </p>
-          </div>
-        </article>
-
-        <!-- Kearney -->
-        <article class="index-item" id="drawer-kearney">
-          <button type="button" class="index-trigger" aria-expanded="false">
-            <span class="item-left">
-              <span class="logo-chip logo-wide">
-                <img class="brand-svg" src="assets/logos/kearney.svg" alt="Kearney">
-              </span>
-              <span class="item-main">
-                <span class="item-title">Kearney</span>
-                <span class="item-tag">B2B logistics software &amp; go-to-market</span>
-              </span>
-            </span>
-            <span class="item-right">
-              <span class="item-year">2025</span>
-              <span class="item-plus" aria-hidden="true">+</span>
-            </span>
-          </button>
-          <div class="index-drawer" hidden>
-            <p>
-              <strong>Business Analyst Intern (Jun to Jul 2025, Madrid).</strong> Worked on a pro-bono engagement for a VC-backed road-freight startup trying to commercialise three in-house software tools (fleet management, subcontracting support, and carrier visibility), spending many days on-site alongside the client&rsquo;s CTO and leadership.
-            </p>
-            <p>
-              I led 5+ C-suite interviews with logistics companies to understand their pain points and willingness to pay, and owned the client assessment, segmenting and prioritising 150+ carriers and 3PLs in Excel using headcount-to-revenue ratios to build a shortlist of priority accounts.
-            </p>
-          </div>
-        </article>
-
-        <!-- Education (with real campus photos & university crests) -->
-        <article class="index-item" id="drawer-edu">
-          <button type="button" class="index-trigger" aria-expanded="false">
-            <span class="item-left">
-              <span class="crest-group" aria-hidden="true">
-                <img src="assets/logos/cunef.png" alt="">
-                <img src="assets/logos/cbs.png" alt="">
-                <img src="assets/logos/smu.png" alt="">
-              </span>
-              <span class="item-main">
-                <span class="item-title">Madrid, Cologne &amp; Singapore</span>
-                <span class="item-tag">CUNEF Double Degree (7.84/10), SMU &amp; CBS</span>
-              </span>
-            </span>
-            <span class="item-right">
-              <span class="item-year">2022&ndash;27</span>
-              <span class="item-plus" aria-hidden="true">+</span>
-            </span>
-          </button>
-          <div class="index-drawer" hidden>
-            <div class="photo-strip photo-strip-3">
-              <figure class="photo-tile">
-                <img src="assets/img/campus-cunef.jpg" alt="CUNEF campus in Madrid" loading="lazy">
-                <figcaption>CUNEF, Madrid</figcaption>
-              </figure>
-              <figure class="photo-tile">
-                <img src="assets/img/campus-cologne.jpg" alt="CBS International Business School in Cologne" loading="lazy">
-                <figcaption>CBS, Cologne</figcaption>
-              </figure>
-              <figure class="photo-tile">
-                <img src="assets/img/campus-smu.jpg" alt="Singapore Management University campus" loading="lazy">
-                <figcaption>SMU, Singapore</figcaption>
-              </figure>
-            </div>
-            <p>
-              <strong>CUNEF (Madrid):</strong> Double Degree in Computer Science and Business Administration with a 7.84/10 GPA. Highest grade in class in Machine Learning and Digital Entrepreneurship, and second-highest in Artificial Intelligence, Neural Networks and Deep Learning, and Network Security and Cybersecurity. My upcoming CS thesis (due May 2027) will focus on ML and neural networks.
-            </p>
-            <p>
-              <strong>Exchanges:</strong> A semester at Singapore Management University (Fall 2026, studying Financial Analytics in Python, Data Analytics with R, and Digital Business) and a semester at CBS International Business School in Cologne (Fall 2024, scoring 91/100).
-            </p>
-          </div>
-        </article>
-
-        <!-- CUNEF Consulting Club (with real event photos) -->
-        <article class="index-item" id="drawer-club">
-          <button type="button" class="index-trigger" aria-expanded="false">
-            <span class="item-left">
-              <span class="logo-chip logo-badge-text" aria-hidden="true">CCC</span>
-              <span class="item-main">
-                <span class="item-title">CUNEF Consulting Club</span>
-                <span class="item-tag">Founder &amp; President, 400+ members</span>
-              </span>
-            </span>
-            <span class="item-right">
-              <span class="item-year">2025&ndash;</span>
-              <span class="item-plus" aria-hidden="true">+</span>
-            </span>
-          </button>
-          <div class="index-drawer" hidden>
-            <div class="photo-strip photo-strip-2">
-              <figure class="photo-tile">
-                <img src="assets/img/club-executive-panel.jpg" alt="Alumni consulting round-table moderated at CUNEF" loading="lazy">
-                <figcaption>Alumni consultants round-table</figcaption>
-              </figure>
-              <figure class="photo-tile">
-                <img src="assets/img/club-intro-session.jpg" alt="CUNEF Consulting Club introductory session" loading="lazy">
-                <figcaption>Introductory session at CUNEF</figcaption>
-              </figure>
-            </div>
-            <p>
-              I founded the club in September 2025 so students at CUNEF could discover strategy consulting early enough to prepare properly. Today the community has grown past 400+ members.
-            </p>
-            <p>
-              We have organised office visits and sessions with leading consulting firms, moderated a round-table with CUNEF alumni consultants from several firms, built a case-framework library, and launched interview practice groups.
-            </p>
-          </div>
-        </article>
-
-        <!-- Basketball, NBA & Off the Clock -->
-        <article class="index-item" id="drawer-life">
-          <button type="button" class="index-trigger" aria-expanded="false">
-            <span class="item-left">
-              <span class="logo-chip logo-hoops" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7">
-                  <circle cx="12" cy="12" r="9"></circle>
-                  <path d="M3 12h18M12 3v18M6 5.5c3 3.5 3 9.5 0 13M18 5.5c-3 3.5-3 9.5 0 13"></path>
-                </svg>
-              </span>
-              <span class="item-main">
-                <span class="item-title">Basketball, NBA &amp; Off the Clock</span>
-                <span class="item-tag">Team captain, hoops, economics &amp; volunteering</span>
-              </span>
-            </span>
-            <span class="item-right">
-              <span class="item-year">Always</span>
-              <span class="item-plus" aria-hidden="true">+</span>
-            </span>
-          </button>
-          <div class="index-drawer" hidden>
-            <p>
-              <strong>Basketball &amp; the NBA:</strong> Hoops is a huge part of my life. I have played competitive federated basketball and served as team captain for 4 seasons, and I follow the NBA closely, from playoff schemes and roster construction to late-night games. It is also the reason I built my own NBA Morning Voice Agent.
-            </p>
-            <p>
-              <strong>Beyond the court:</strong> I enjoy following global economics and personal investing, getting outdoors in nature, and spending time with friends. I have also tutored high-school students one-on-one for Spain&rsquo;s EVAU exams over three years (all passed and improved their grades) and volunteered visiting elderly residents in nursing homes.
-            </p>
-          </div>
-        </article>
-
-      </div>
-    </section>
-
-    <!-- Footer & Direct Contact -->
-    <footer class="gallery-footer">
-      <div class="footer-meta">
-        <p class="stack-text">
-          <strong>Core stack:</strong> Python (primary), PyTorch, Scikit-learn, Pandas, NumPy, Streamlit, OpenAI API, SQL, R, C++, TypeScript, Git. Spanish (native) and English (IELTS Academic 8.0, C2).
-        </p>
-        <p class="github-text">
-          Internal work built at Oliver Wyman stays private; public projects and experiments live on <a href="https://github.com/pceba" target="_blank" rel="noopener noreferrer">github.com/pceba</a>.
-        </p>
-      </div>
-
-      <div class="contact-line">
-        <button type="button" class="copy-pill" id="copy-email" data-email="pablo.ceballos.a@gmail.com">
-          pablo.ceballos.a@gmail.com
-        </button>
-        <span class="copy-hint" id="copy-status" role="status" aria-live="polite">Tap to copy</span>
-      </div>
-    </footer>
-  </div>
-
-  <script src="script.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
