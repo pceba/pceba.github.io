@@ -41,7 +41,7 @@ export const PROJECTS_DATA = [
     name: 'Path',
     subtitle: 'Free career guide in Spanish for university students',
     description:
-      'Free career guide in Spanish for university students in Spain targeting consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship. Features verified industry guides (300+ cited claims), official job APIs, and an on-device Rust/WebAssembly CV matcher.',
+      'Covers consulting, investment banking, Big Law, private equity, data science, AI, and entrepreneurship in Spain, with verified industry guides, official job APIs, and a CV matcher that runs on-device in Rust/WebAssembly.',
     highlights: ['300+ cited claims', 'Rust & WASM matcher', 'Spanish uni guide'],
     stack: ['Next.js 16', 'TypeScript', 'Rust / WASM', 'Supabase'],
     logo: 'assets/logos/path-logo.svg',
@@ -55,8 +55,8 @@ export const PROJECTS_DATA = [
     name: 'Daimiel',
     subtitle: 'Real-time NBA morning voice agent & analytics studio',
     description:
-      'Real-time streaming NBA voice agent on a $0 stack combining live ESPN ETL, DuckDB SQL analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and 37×4 reproducible evals.',
-    highlights: ['$0 full stack', '37x4 evals', 'Live ESPN + DuckDB'],
+      'Combines live ESPN ETL, DuckDB SQL analytics (Four Factors, 5-game rolling form, clutch runs), Hybrid RAG, Whisper roster biasing, barge-in, a numeric grounding verifier, and reproducible evals.',
+    highlights: ['$0 full stack', '37×4 evals', 'Live ESPN + DuckDB'],
     stack: ['Python', 'FastAPI', 'DuckDB', 'Hybrid RAG', 'WebSockets'],
     logo: 'assets/logos/daimiel-logo.png',
     url: 'https://github.com/pceba/nba-agent',
@@ -69,7 +69,7 @@ export const PROJECTS_DATA = [
     name: 'Beacon',
     subtitle: 'Personal OS for Android & Web with voice AI',
     description:
-      'Personal OS for Android and Web unifying habits, live workout tracking with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, backed by Push-to-Talk voice AI and a remote Claude MCP connector.',
+      'Brings together habits, live workout tracking with progressive overload suggestions, nutrition label scanning, calendar, and Notion-style projects, with Push-to-Talk voice AI and a remote Claude MCP connector.',
     highlights: ['Android & Web', 'Push-to-Talk AI', 'Remote Claude MCP'],
     stack: ['React Native', 'Expo', 'TypeScript', 'Supabase', 'MCP'],
     logo: 'assets/logos/beacon-logo.png',
@@ -97,139 +97,120 @@ export const PROJECTS_DATA = [
   },
 ];
 
-/**
- * Story section content, one entry per tab:
- * Timeline, Experience, Education, Off the Court.
- */
+/** My Story content: the journey milestones, then the personal side. */
 export const STORY_DATA = {
-  /** Shape: [{ year, title, subtitle, category, city, note }] */
-  timeline: [
+  /**
+   * Milestones in chronological order.
+   * Shape: { year, period, title, role, category, city, logo?, figure?, note?, points?, photos? }
+   *   category: 'work' | 'study' | 'club' (drives the filter)
+   *   city:     'madrid' | 'cologne' | 'singapore' (where the globe flies)
+   */
+  journey: [
     {
       year: '2022',
-      title: 'CUNEF, Madrid',
-      subtitle: 'Double degree, 2022',
+      period: '2022 – 2027',
+      title: 'CUNEF',
+      role: 'Double Degree in Computer Science & Business',
       category: 'study',
       city: 'madrid',
-      note: 'Started the Double Degree in Computer Science and Business Administration at CUNEF in Madrid (Sep 2022).',
+      logo: 'assets/logos/cunef.png',
+      figure: { value: '7.84', label: '/ 10 GPA' },
+      photos: [{ src: 'assets/img/campus-cunef.jpg', caption: 'CUNEF campus, Madrid' }],
     },
     {
       year: '2024',
-      title: 'Cologne',
-      subtitle: 'CBS exchange, 2024',
+      period: 'Fall 2024',
+      title: 'CBS International Business School',
+      role: 'Exchange semester',
       category: 'study',
       city: 'cologne',
-      note: 'Exchange semester at CBS International Business School in Cologne (Fall 2024), finishing with a 91/100 academic score.',
+      logo: 'assets/logos/cbs.png',
+      figure: { value: '91', label: '/ 100 grade' },
+      photos: [{ src: 'assets/img/campus-cologne.jpg', caption: 'Cologne, Germany' }],
     },
     {
       year: '2025',
+      period: 'Jun – Jul 2025',
       title: 'Kearney',
-      subtitle: 'BA intern, 2025',
+      role: 'Business Analyst Intern',
       category: 'work',
       city: 'madrid',
-      note: 'Business Analyst Intern at Kearney (Summer 2025): B2B logistics software commercialisation, 5+ C-suite interviews, and 150+ carriers segmented.',
+      logo: 'assets/logos/kearney.svg',
+      figure: { value: '150+', label: 'carriers segmented' },
+      points: [
+        'Contributed to the commercialisation of B2B road-freight logistics software',
+        'Conducted 5+ C-suite interviews',
+      ],
     },
     {
       year: '2025',
-      title: 'Consulting Club',
-      subtitle: 'Founded, 2025',
+      period: 'Since Sep 2025',
+      title: 'CUNEF Consulting Club',
+      role: 'Founder & President',
       category: 'club',
       city: 'madrid',
-      note: 'Founded the CUNEF Consulting Club (Sep 2025), growing the community past 400+ members with firm events, alumni panels, and case prep.',
+      logo: 'assets/logos/cunef.png',
+      figure: { value: '400+', label: 'members' },
+      note: 'Firm office visits, alumni panels, and case prep, so students discover consulting early enough to prepare properly.',
+      photos: [
+        { src: 'assets/img/club-executive-panel.jpg', caption: 'Alumni consultants round-table' },
+        { src: 'assets/img/club-kearney-visit.jpg', caption: 'Kearney office visit' },
+        { src: 'assets/img/club-bcg.jpg', caption: 'BCG session' },
+      ],
     },
     {
       year: '2026',
+      period: 'Jun – Jul 2026',
       title: 'Oliver Wyman',
-      subtitle: 'D&A intern, 2026',
+      role: 'Data & Analytics Intern',
       category: 'work',
       city: 'madrid',
-      note: 'Data & Analytics Intern at Oliver Wyman (Summer 2026): built an internal credit risk Streamlit app solo in 6 weeks with Codex, plus Tier-1 German bank CCF data checks.',
-    },
-    {
-      year: '2026',
-      title: 'Singapore',
-      subtitle: 'SMU exchange, now',
-      category: 'now',
-      city: 'singapore',
-      note: 'Exchange semester at Singapore Management University (Fall 2026): Financial Analytics in Python, Data Analytics with R, and Digital Business.',
-    },
-    {
-      year: '2027',
-      title: 'Graduation',
-      subtitle: 'May 2027',
-      category: 'study',
-      city: 'madrid',
-      note: 'Graduating from CUNEF in May 2027 with a Computer Science thesis focused on machine learning, AI, and neural networks.',
-    },
-  ],
-
-  /** Shape: [{ company, role, period, location, logo, highlights }] */
-  experience: [
-    {
-      company: 'Oliver Wyman',
-      role: 'Data & Analytics Intern',
-      period: 'Jun – Jul 2026',
-      location: 'Madrid',
       logo: 'assets/logos/oliver-wyman.svg',
-      highlights: [
-        'Built an internal Streamlit credit risk app solo in 6 weeks with Codex',
+      figure: { value: '6 weeks', label: 'solo build' },
+      points: [
+        'Built an internal Streamlit credit risk app solo with Codex',
         'Demoed the tool to principals and partners, iterating directly on their feedback',
         'Delivered CCF data quality checks for a Tier-1 German bank',
       ],
     },
     {
-      company: 'Kearney',
-      role: 'Business Analyst Intern',
-      period: 'Jun – Jul 2025',
-      location: 'Madrid',
-      logo: 'assets/logos/kearney.svg',
-      highlights: [
-        'Contributed to the commercialisation of B2B road-freight logistics software',
-        'Conducted 5+ C-suite interviews',
-        'Segmented 150+ carriers',
-      ],
-    },
-  ],
-
-  /** Shape: [{ school, location, period, program, grade, logo, photo, courses }] */
-  education: [
-    {
-      school: 'CUNEF',
-      location: 'Madrid',
-      period: '2022 – 2027',
-      program: 'Double Degree in Computer Science & Business',
-      grade: '7.84/10 GPA',
-      logo: 'assets/logos/cunef.png',
-      photo: 'assets/img/campus-cunef.jpg',
-      courses: [],
-    },
-    {
-      school: 'CBS',
-      location: 'Cologne',
-      period: 'Fall 2024',
-      program: 'Exchange semester',
-      grade: '91/100',
-      logo: 'assets/logos/cbs.png',
-      photo: 'assets/img/campus-cologne.jpg',
-      courses: [],
-    },
-    {
-      school: 'SMU',
-      location: 'Singapore',
+      year: '2026',
       period: 'Fall 2026',
-      program: 'Exchange semester',
-      grade: null,
+      title: 'Singapore Management University',
+      role: 'Exchange semester',
+      category: 'study',
+      city: 'singapore',
       logo: 'assets/logos/smu.png',
-      photo: 'assets/img/campus-smu.jpg',
-      courses: ['Financial Analytics in Python', 'Data Analytics with R', 'Digital Business'],
+      note: 'Financial Analytics in Python, Data Analytics with R, and Digital Business.',
+      photos: [{ src: 'assets/img/campus-smu.jpg', caption: 'SMU campus, Singapore' }],
+    },
+    {
+      year: '2027',
+      period: 'May 2027',
+      title: 'Graduation',
+      role: 'Back at CUNEF',
+      category: 'study',
+      city: 'madrid',
+      logo: 'assets/logos/cunef.png',
+      note: 'Computer Science thesis focused on machine learning, AI, and neural networks.',
     },
   ],
 
-  /** Personal narrative, core stack, and languages. */
+  /** Personal notes, core stack, and languages. */
   offCourt: {
-    paragraphs: [
-      'Outside of work and classes, **basketball is a huge part of who I am**. I have played competitive federated basketball for years and served as **team captain for 4 seasons**, which taught me more about staying calm under pressure and bringing people together than any textbook. I also follow the NBA obsessively, from playoff adjustments to roster construction, which is what pushed me to build Daimiel in the first place.',
-      'Away from the court, I am genuinely curious about **how the world works and how things are built**. I spend a lot of time following global economics and personal investing, getting outdoors whenever I can, and catching up with friends in Madrid, Cologne, or wherever the semester takes me.',
-      'I also care a lot about giving back when I have the time. Over three years I **tutored high-school students one-on-one for Spain\'s EVAU exams**, and every single one passed and raised their grades. I have also spent time volunteering at nursing homes, which is always a good reminder to slow down and listen.',
+    notes: [
+      {
+        title: 'Four seasons as captain',
+        text: 'I have played competitive federated basketball for years and was **team captain for 4 seasons**, which taught me more about staying calm under pressure and bringing people together than any textbook. I also follow the NBA obsessively, from playoff adjustments to roster construction, which is what pushed me to build Daimiel in the first place.',
+      },
+      {
+        title: 'How things are built',
+        text: 'Away from the court, I am curious about **how the world works and how things are built**. I follow global economics and personal investing, get outdoors whenever I can, and catch up with friends in Madrid, Cologne, or wherever the semester takes me.',
+      },
+      {
+        title: 'Giving back',
+        text: 'Over three years I **tutored high-school students one-on-one for Spain\'s EVAU exams**, and every single one passed and raised their grades. I have also volunteered at nursing homes, which is always a good reminder to slow down and listen.',
+      },
     ],
     coreStack: [
       'Python',

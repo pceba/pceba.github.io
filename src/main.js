@@ -1,9 +1,11 @@
 import { SITE_CONFIG, HANGING_PHOTOS, FRAMED_PHOTOS } from './data.js';
-import { createLockerRoom } from './lockerRoom.js';
+import { LOCKERS, createLockerRoom } from './lockerRoom.js';
 import { createPanel } from './panel.js';
 
 const stage = document.getElementById('stage');
+const chrome = document.querySelectorAll('.stage > :not(canvas)');
 const nm = document.getElementById('locker-name');
+const hintEl = document.getElementById('locker-hint');
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
 const btnOpen = document.getElementById('btn-open');
@@ -22,15 +24,27 @@ function showToast(msg) {
 
 let room = null;
 let roomUnavailable = false;
+let returnFocus = null;
+
+const is2D = () => document.body.classList.contains('mode-2d');
+
+/** The room only runs while it is the thing on screen, never behind an overlay. */
+function syncRoom() {
+  const covered = panel.isOpen() || panel.isLightboxOpen();
+  room?.setPaused(is2D() || covered);
+  chrome.forEach((el) => { el.inert = covered; });
+}
 
 const panel = createPanel(panelRoot, {
   onClose: () => {
     room?.resetToBrowse();
-    if (location.hash) history.replaceState(null, '', location.pathname);
-    // Resume the locker room only when it is actually the visible view.
-    if (!document.body.classList.contains('mode-2d')) room?.setPaused(false);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    syncRoom();
+    returnFocus?.focus({ preventScroll: true });
+    returnFocus = null;
   },
   onToast: showToast,
+  onLightbox: syncRoom,
 });
 
 /**
@@ -39,8 +53,10 @@ const panel = createPanel(panelRoot, {
  */
 function openPanel(sectionId) {
   if (!sectionId) return;
-  room?.setPaused(true);
+  const { activeElement } = document;
+  returnFocus = activeElement === document.body ? null : activeElement;
   panel.open(sectionId);
+  syncRoom();
   if (panel.isOpen()) {
     history.replaceState(null, '', `#${sectionId}`);
   }
@@ -48,12 +64,27 @@ function openPanel(sectionId) {
 
 function setMode2D(enabled) {
   document.body.classList.toggle('mode-2d', enabled);
-  // Keep the room paused while it is hidden (2D mode) or covered by the panel.
-  room?.setPaused(enabled || panel.isOpen());
+  syncRoom();
   if (viewToggle) {
-    viewToggle.textContent = enabled ? '3D Locker Room' : '2D View';
+    viewToggle.textContent = enabled ? '3D room' : '2D view';
     viewToggle.setAttribute('aria-pressed', String(enabled));
   }
+}
+
+let shownIndex = 1;
+/** Swap the locker name, sliding it in from the side the selection moved to. */
+function showLocker(locker) {
+  const index = LOCKERS.findIndex((l) => l.id === locker.id);
+  // Going past either end wraps around, but should still feel like one step.
+  const step = Math.sign(index - shownIndex) * (Math.abs(index - shownIndex) > 1 ? -1 : 1);
+  shownIndex = index;
+  nm.textContent = locker.label;
+  hintEl.textContent = locker.hint;
+  if (!step || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [nm, hintEl].forEach((el, i) => el.animate(
+    [{ opacity: 0, transform: `translateX(${step * 22}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: 300, delay: i * 45, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' },
+  ));
 }
 
 /**
@@ -67,9 +98,8 @@ function ensureRoom() {
     room = createLockerRoom(stage, {
       photos: HANGING_PHOTOS,
       frames: FRAMED_PHOTOS,
-      onSelectChange: (locker) => {
-        if (nm) nm.textContent = locker.label;
-      },
+      onSelectChange: showLocker,
+      onOpenPhoto: (photo, point) => panel.openPhoto(photo, point),
       onOpenLocker: (locker, backToBrowse, markOpen) => {
         if (locker.id === 'github') {
           showToast('Opening github.com/pceba\u2026');
@@ -82,11 +112,12 @@ function ensureRoom() {
         setTimeout(() => {
           openPanel(locker.id);
           markOpen();
-        }, 900);
+        }, 680);
       },
     });
     // Respect whichever view is active at the moment the room comes to life.
-    room.setPaused(document.body.classList.contains('mode-2d') || panel.isOpen());
+    syncRoom();
+    document.body.classList.add('room-ready');
   } catch (err) {
     room = null;
     roomUnavailable = true;
@@ -110,8 +141,7 @@ btnNext?.addEventListener('click', () => room?.next());
 btnOpen?.addEventListener('click', () => room?.openCurrent());
 
 viewToggle?.addEventListener('click', () => {
-  const is2D = document.body.classList.contains('mode-2d');
-  if (is2D) {
+  if (is2D()) {
     // Switching 2D -> 3D: create the locker room on first use.
     if (!ensureRoom()) return;
     setMode2D(false);
@@ -132,20 +162,25 @@ document.querySelectorAll('[data-open-section]').forEach((btn) => {
   });
 });
 
-// Keyboard navigation (gulipad-style: ← → Enter Esc)
+document.querySelectorAll('[data-email]').forEach((el) => {
+  el.href = `mailto:${SITE_CONFIG.email}`;
+});
+document.querySelectorAll('[data-linkedin]').forEach((el) => {
+  el.href = SITE_CONFIG.linkedinUrl;
+});
+
+// Keyboard navigation: arrows, Enter, Esc (overlays handle their own keys first).
 window.addEventListener('keydown', (e) => {
-  if (panel.isOpen()) {
-    if (e.key === 'Escape') panel.close();
-    return;
-  }
-  if (document.body.classList.contains('mode-2d')) return;
+  if (panel.isOpen() || panel.isLightboxOpen() || is2D()) return;
   if (e.key === 'ArrowLeft') room?.prev();
   if (e.key === 'ArrowRight') room?.next();
-  if (e.key === 'Enter') room?.openCurrent();
+  // A focused button or link already handles its own Enter.
+  if (e.key === 'Enter' && !e.target.closest?.('button, a')) room?.openCurrent();
 });
 
 // Deep links (#projects or #story)
 const initialHash = location.hash.replace('#', '');
 if (initialHash === 'projects' || initialHash === 'story') {
+  room?.select(LOCKERS.findIndex((l) => l.id === initialHash));
   openPanel(initialHash);
 }

@@ -356,10 +356,10 @@ export function polaroidMat(photo) {
       drawFallbackPhoto(g, 452, photo.fallbackKind);
       g.restore();
     }
-    g.fillStyle = '#2b2b2b';
-    g.font = '42px "Segoe Print","Bradley Hand","Comic Sans MS",cursive';
+    g.fillStyle = '#1a1512';
+    g.font = 'bold 56px "Segoe Print","Bradley Hand","Comic Sans MS",cursive';
     g.textAlign = 'center';
-    g.fillText(photo.caption || '', 256, 554);
+    g.fillText(photo.caption || '', 256, 560, 440);
   });
   render(null);
   const tex = new THREE.CanvasTexture(c);

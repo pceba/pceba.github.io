@@ -2,14 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Pablo Ceballos</title>
-  <meta name="description" content="Pablo Ceballos Arenas: Interactive 3D basketball locker room portfolio. Projects, story, and GitHub.">
+  <meta name="description" content="Pablo Ceballos works in AI, data and strategy. Step into his 3D locker room to see his projects and story.">
   <meta property="og:title" content="Pablo Ceballos">
-  <meta property="og:description" content="Interactive 3D basketball locker room portfolio.">
+  <meta property="og:description" content="AI, data and strategy. Step into the locker room.">
+  <meta property="og:image" content="https://pceba.github.io/assets/img/og.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A 3D locker room with three wooden lockers: GitHub, Projects and My Story">
+  <meta name="twitter:card" content="summary_large_image">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://pceba.github.io/">
   <meta name="theme-color" content="#0b0907">
+
+  <link rel="icon" href="assets/logos/favicon.svg" type="image/svg+xml">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,6 +31,10 @@
       }
     }
   </script>
+  <link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js" crossorigin>
+  <link rel="modulepreload" href="src/lockerRoom.js">
+  <link rel="modulepreload" href="src/textures.js">
+  <link rel="modulepreload" href="src/panel.js">
 </head>
 <body>
   <main class="stage" id="stage" aria-label="Interactive 3D Locker Room Portfolio">
@@ -31,17 +42,20 @@
 
     <header class="brand">
       <h1>Pablo Ceballos</h1>
+      <p>AI, data &amp; strategy</p>
     </header>
 
     <div class="top-actions">
-      <button type="button" id="view-toggle" class="pill-btn" aria-pressed="false">2D View</button>
+      <a class="top-link" data-linkedin href="https://www.linkedin.com/in/pablo-ceballos-arenas/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      <a class="top-link" data-email href="#story">Email</a>
+      <button type="button" id="view-toggle" class="pill-btn" aria-pressed="false">2D view</button>
     </div>
 
     <nav class="chooser" aria-label="Locker navigation">
       <button type="button" id="btn-prev" aria-label="Previous locker">&lsaquo;</button>
       <button type="button" class="name" id="btn-open">
         <b id="locker-name">PROJECTS</b>
-        <small>press Enter or click to open</small>
+        <small id="locker-hint">Path, Daimiel, Beacon, Consulting Club</small>
       </button>
       <button type="button" id="btn-next" aria-label="Next locker">&rsaquo;</button>
     </nav>
@@ -49,34 +63,37 @@
     <div class="kbd-hints" aria-hidden="true">
       <span><kbd>&larr;</kbd><kbd>&rarr;</kbd> Select</span>
       <span><kbd>Enter</kbd> Open</span>
-      <span><kbd>Esc</kbd> Back</span>
     </div>
 
-    <!-- Accessible 2D fallback (shown for prefers-reduced-motion or 2D View toggle) -->
+    <p class="room-loading" role="status">Turning on the lights</p>
+
+    <!-- Accessible 2D version (shown for prefers-reduced-motion or the 2D view toggle) -->
     <section class="fallback-2d" aria-label="Portfolio sections">
       <div class="fallback-inner">
-        <p class="fallback-eyebrow">Locker Room</p>
         <h2>Choose a locker</h2>
         <div class="fallback-grid">
           <button type="button" class="fallback-card" data-open-section="github">
-            <span class="fallback-num">01</span>
-            <strong>GitHub &nearr;</strong>
-            <span>Repositories, voice AI &amp; open-source code</span>
+            <span class="door"><strong>GitHub</strong></span>
+            <span class="fallback-note">Repositories and open-source code</span>
           </button>
           <button type="button" class="fallback-card" data-open-section="projects">
-            <span class="fallback-num">02</span>
-            <strong>Projects</strong>
-            <span>Path, Daimiel, Beacon &amp; CUNEF Consulting Club</span>
+            <span class="door"><strong>Projects</strong></span>
+            <span class="fallback-note">Path, Daimiel, Beacon, Consulting Club</span>
           </button>
           <button type="button" class="fallback-card" data-open-section="story">
-            <span class="fallback-num">03</span>
-            <strong>My Story</strong>
-            <span>Madrid &rarr; Cologne &rarr; Singapore, experience &amp; basketball</span>
+            <span class="door"><strong>My Story</strong></span>
+            <span class="fallback-note">Madrid, Cologne, Singapore, and basketball</span>
           </button>
         </div>
       </div>
     </section>
   </main>
+
+  <noscript>
+    <p class="noscript">This portfolio needs JavaScript. You can also find me on
+      <a href="https://github.com/pceba">GitHub</a> and
+      <a href="https://www.linkedin.com/in/pablo-ceballos-arenas/">LinkedIn</a>.</p>
+  </noscript>
 
   <div id="panel-root"></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
