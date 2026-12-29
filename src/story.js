@@ -3,7 +3,7 @@
  *
  *   1. Journey        milestones scroll past a globe that flies to each city
  *   2. Off the Court  three notes; each one draws the next pass of a play
- *   3. Contact        stack, languages and links
+ *   3. Contact        languages and links
  *
  * renderStory() returns markup, bindStory(scroller) wires it and returns a cleanup.
  */
@@ -125,11 +125,10 @@ function renderOffCourt() {
 }
 
 function renderContact() {
-  const { coreStack, languages } = STORY_DATA.offCourt;
+  const { languages } = STORY_DATA.offCourt;
   const link = (href, label) => `<a class="contact-item" href="${esc(safeUrl(href))}" target="_blank" rel="noopener noreferrer"><span>${label}</span><i aria-hidden="true">&#8599;&#xFE0E;</i></a>`;
   return `<section class="contact" data-section="contact" aria-labelledby="contact-title">
     <dl class="contact-facts">
-      <div><dt>Core stack</dt><dd>${coreStack.map(esc).join(', ')}</dd></div>
       <div><dt>Languages</dt><dd>${languages.map(esc).join(', ')}</dd></div>
     </dl>
     <h3 class="story-heading" id="contact-title">Contact</h3>

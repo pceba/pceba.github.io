@@ -196,7 +196,7 @@ export const STORY_DATA = {
     },
   ],
 
-  /** Personal notes, core stack, and languages. */
+  /** Personal notes and languages. */
   offCourt: {
     notes: [
       {
@@ -211,20 +211,6 @@ export const STORY_DATA = {
         title: 'Giving back',
         text: 'Over three years I **tutored high-school students one-on-one for Spain\'s EVAU exams**, and every single one passed and raised their grades. I have also volunteered at nursing homes, which is always a good reminder to slow down and listen.',
       },
-    ],
-    coreStack: [
-      'Python',
-      'PyTorch',
-      'Scikit-learn',
-      'Pandas',
-      'NumPy',
-      'Streamlit',
-      'OpenAI API',
-      'SQL',
-      'R',
-      'C++',
-      'TypeScript',
-      'Git',
     ],
     languages: ['Spanish (native)', 'English (IELTS Academic 8.0, C2)'],
   },
