@@ -1,11 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import {
   rng, canvasTex, noise, createRoomTextures, polaroidMat, framedPhotoMat,
 } from './textures.js';
@@ -39,7 +34,9 @@ export function createLockerRoom(stage, {
     || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)
     || (navigator.deviceMemory && navigator.deviceMemory <= 2)
   ));
-  const dpr = () => Math.min(window.devicePixelRatio || 1, lowTier ? 1.25 : 2.5);
+  // Lowered by the frame-rate governor in tick() when the GPU cannot keep up.
+  let maxDpr = lowTier ? 1.25 : 2;
+  const dpr = () => Math.min(window.devicePixelRatio || 1, maxDpr);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   const maxAnisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), lowTier ? 4 : 16);
@@ -47,17 +44,14 @@ export function createLockerRoom(stage, {
   renderer.setSize(W(), H());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = lowTier ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-  if (lowTier) {
-    // Shadow map is only refreshed when a locker door actually moves (see tick()).
-    renderer.shadowMap.autoUpdate = false;
-    renderer.shadowMap.needsUpdate = true;
-  }
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Shadows are only redrawn when something that casts one actually moves (see tick()).
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   stage.prepend(renderer.domElement);
 
-  if (!lowTier) RectAreaLightUniformsLib.init();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0907);
   scene.fog = new THREE.Fog(0x0b0907, 9, 18);
@@ -107,6 +101,16 @@ export function createLockerRoom(stage, {
   const glowRig = [];
   const addGlow = (material, at) => glowRig.push({ material, full: material.color.clone(), at });
 
+  /** Soft round falloff, shared by the bulb halos and the dust. */
+  const softDot = canvasTex(64, 64, (g) => {
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    r.addColorStop(0, 'rgba(255,255,255,1)');
+    r.addColorStop(0.25, 'rgba(255,255,255,0.42)');
+    r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 64, 64);
+  });
+
   // Loose objects that react to the pointer (swinging photos and jerseys, the ball).
   const props = [];
   const addProp = (meshes, prop) => {
@@ -133,20 +137,13 @@ export function createLockerRoom(stage, {
     addGlow(p.material, 0.15 + i * 0.32);
     p.position.set(x, 4.58, -1.2);
     scene.add(p);
-    if (!lowTier) {
-      const ra = new THREE.RectAreaLight(0xffe6c4, 5, 1.6, 0.35);
-      ra.position.set(x, 4.55, -1.2);
-      ra.lookAt(x, 0, -1.4);
-      scene.add(addToRig(ra, 0.15 + i * 0.32));
-    }
   });
-  if (lowTier) {
-    // Warm overhead fill instead of three RectAreaLights (LTC shader is the costliest light on mobile GPUs).
-    const ceilFill = new THREE.DirectionalLight(0xffe6c4, 1.15);
-    ceilFill.position.set(0, 4.4, 0.8);
-    ceilFill.target.position.set(0, 1.4, -3.0);
-    scene.add(addToRig(ceilFill, 0.3), ceilFill.target);
-  }
+  // One warm overhead fill stands in for the ceiling panels. Three RectAreaLights looked the
+  // same but took almost half of every frame on integrated GPUs.
+  const ceilFill = new THREE.DirectionalLight(0xffe6c4, lowTier ? 1.15 : 0.85);
+  ceilFill.position.set(0, 4.4, 0.8);
+  ceilFill.target.position.set(0, 1.4, -3.0);
+  scene.add(addToRig(ceilFill, 0.3), ceilFill.target);
 
   const carpet = mk(new THREE.CircleGeometry(1.55, 64), new THREE.MeshStandardMaterial({ map: T.carpetTex, bumpMap: T.carpetTex, bumpScale: 0.5, roughness: 1 }), 0, 0.004, -0.15);
   carpet.rotation.x = -Math.PI / 2;
@@ -357,7 +354,7 @@ export function createLockerRoom(stage, {
     }
     mk(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), lowTier ? 64 : 96, 0.005, 6), new THREE.MeshStandardMaterial({ color: 0xe9dcc2, roughness: 1 }), 0, 0, 0);
     for (let s = 0; s <= scallops; s++) mk(new THREE.SphereGeometry(0.022, 10, 10), brass, x0 + ((x1 - x0) * s) / scallops, yTop, zs - 0.01);
-    const bulbMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffc56b).multiplyScalar(lowTier ? 1 : 2.6) });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffdf9e });
     addGlow(bulbMat, 1.25);
     for (let i = 1; i < 22; i++) {
       const x = x0 + ((x1 - x0) * i) / 22;
@@ -365,6 +362,18 @@ export function createLockerRoom(stage, {
       b.position.set(x, yAt(x) - 0.008, zs + 0.01);
       scene.add(b);
     }
+    // The glow is painted on as soft sprites: a full bloom pass cost ~10 ms a frame to do the same.
+    const haloGeo = new THREE.BufferGeometry().setFromPoints(
+      [...Array(21)].map((_, i) => {
+        const x = x0 + ((x1 - x0) * (i + 1)) / 22;
+        return new THREE.Vector3(x, yAt(x) - 0.008, zs + 0.02);
+      })
+    );
+    const haloMat = new THREE.PointsMaterial({
+      map: softDot, color: 0xb0641c, size: 0.26, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    });
+    addGlow(haloMat, 1.25);
+    scene.add(new THREE.Points(haloGeo, haloMat));
     const r = rng(5);
     const count = Math.max(photos.length, 1);
     photos.forEach((p, i) => {
@@ -460,14 +469,7 @@ export function createLockerRoom(stage, {
   const DUST = lowTier ? 0 : 80;
   const dustGeo = new THREE.BufferGeometry();
   const dustMat = new THREE.PointsMaterial({
-    map: canvasTex(32, 32, (g) => {
-      const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-      r.addColorStop(0, 'rgba(255,255,255,1)');
-      r.addColorStop(1, 'rgba(255,255,255,0)');
-      g.clearRect(0, 0, 32, 32);
-      g.fillStyle = r;
-      g.fillRect(0, 0, 32, 32);
-    }),
+    map: softDot,
     color: 0xffd9a0, size: 0.015, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const dustSeeds = [];
@@ -523,18 +525,6 @@ export function createLockerRoom(stage, {
       });
     }
   });
-
-  // ---- MSAA post-processing (desktop only; low tier renders straight to the canvas) ----
-  let composer = null;
-  if (!lowTier) {
-    const rt = new THREE.WebGLRenderTarget(W() * dpr(), H() * dpr(), { samples: 4, type: THREE.HalfFloatType });
-    composer = new EffectComposer(renderer, rt);
-    composer.setPixelRatio(dpr());
-    composer.setSize(W(), H());
-    composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(W(), H()), 0.14, 0.45, 0.97));
-    composer.addPass(new OutputPass());
-  }
 
   // ---- interaction ----
   let sel = 1;
@@ -639,10 +629,6 @@ export function createLockerRoom(stage, {
     const w = W(), h = H();
     renderer.setPixelRatio(dpr());
     renderer.setSize(w, h);
-    if (composer) {
-      composer.setPixelRatio(dpr());
-      composer.setSize(w, h);
-    }
     camera.aspect = w / h;
     camera.fov = w < 640 ? 64 : 52;
     camera.updateProjectionMatrix();
@@ -681,19 +667,36 @@ export function createLockerRoom(stage, {
   const cam = camT(LK[sel], false, 0);
   const look = lookT(LK[sel], false);
   const clock = new THREE.Clock();
-  function renderFrame() {
-    if (composer) composer.render();
-    else renderer.render(scene, camera);
-  }
+  const renderFrame = () => renderer.render(scene, camera);
 
   // True pause/resume: stop scheduling rAF while paused or hidden so nothing burns CPU/battery.
   let rafId = 0;
   const shouldRun = () => !paused && !document.hidden;
 
+  // Governor: when 45 frames average under ~40 fps, trade extra sharpness for smoothness.
+  // It stops at one real pixel per CSS pixel (less would look blurry) and only steps down,
+  // so the picture never flickers between two qualities.
+  let slowTime = 0;
+  let slowFrames = 0;
+  const govern = (seconds) => {
+    if (seconds > 0.25 || dpr() <= 1) return;
+    slowTime += seconds;
+    slowFrames += 1;
+    if (slowFrames < 45) return;
+    if (slowTime / slowFrames > 0.025) {
+      maxDpr = Math.max(1, dpr() * 0.8);
+      resize();
+    }
+    slowTime = 0;
+    slowFrames = 0;
+  };
+
   function tick() {
     rafId = 0;
     if (!shouldRun()) return;
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const elapsed = clock.getDelta();
+    govern(elapsed);
+    const dt = Math.min(elapsed, 0.05);
     const t = clock.elapsedTime;
     const L = LK[sel];
     const inside = mode !== 'browse';
@@ -735,8 +738,7 @@ export function createLockerRoom(stage, {
       l.light.intensity += ((on ? (inside ? 6 : 2.5) : 0) - l.light.intensity) * k;
       l.plate.material.emissiveIntensity += ((on ? 0.45 : 0.04) - l.plate.material.emissiveIntensity) * k;
     });
-    // Low tier: shadow map is static unless a locker door is actually swinging.
-    if (lowTier && doorMoving) renderer.shadowMap.needsUpdate = true;
+    if (doorMoving) renderer.shadowMap.needsUpdate = true;
 
     // Hanging things are damped springs around their resting angle.
     props.forEach(({ userData: { prop } }) => {
@@ -744,6 +746,7 @@ export function createLockerRoom(stage, {
       prop.speed += (-prop.stiffness * prop.angle - prop.damping * prop.speed) * dt;
       prop.angle += prop.speed * dt;
       prop.group.rotation.z = prop.base + prop.angle;
+      if (Math.abs(prop.speed) > 0.03) renderer.shadowMap.needsUpdate = true;
     });
     grizzly.base = 0.012 + Math.sin(t * 0.7) * 0.01;
     atleti.base = -0.01 + Math.sin(t * 0.6 + 1) * 0.008;
@@ -761,7 +764,7 @@ export function createLockerRoom(stage, {
       const lift = clamp01((y - BALL_R) / 0.9);
       ball.shadow.material.opacity = 0.7 * (1 - lift * 0.75);
       ball.shadow.scale.setScalar(1 + lift * 0.6);
-      if (lowTier) renderer.shadowMap.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = true;
     }
 
     if (DUST) {

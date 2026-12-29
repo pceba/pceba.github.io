@@ -13,11 +13,16 @@ pceba.github.io/
 ├── index.html          # Page shell: canvas stage, locker UI, panel container
 ├── src/
 │   ├── main.js         # Entry point: boots the room and wires lockers to the panel/links
-│   ├── lockerRoom.js   # Three.js scene: room, lockers, camera and interactions
+│   ├── lockerRoom.js   # Three.js scene: room, lighting sequence, camera, reactive props
 │   ├── textures.js     # Procedural canvas textures for the 3D environment
-│   ├── panel.js        # Overlay panel for Projects and My Story, plus photo lightbox
+│   ├── panel.js        # Overlay panel, Projects cards and photo lightbox
+│   ├── stages.js       # Interactive canvas header of each project card
+│   ├── story.js        # My Story: scroll journey, Off the Court, contact
+│   ├── globe.js        # Dotted globe that flies between cities
+│   ├── landmask.js     # Land/sea bitmask for the globe (Natural Earth, public domain)
+│   ├── html.js         # HTML escaping helpers
 │   ├── data.js         # All editable content: projects, story, contact, photo lists
-│   └── styles.css      # Layout, panel, lightbox and responsive styles
+│   └── styles.css      # Design tokens, layout and responsive styles
 └── assets/
     ├── photos/         # Swap-in gallery photos (hanging polaroids + framed photos)
     ├── img/            # Campus, club and portrait photography
@@ -40,7 +45,15 @@ The photos in the room are driven entirely by `src/data.js`:
    - `caption` : short label shown for the photo.
    - `fallbackKind` : placeholder style used if the image fails to load (`madrid`, `court`, `koln`, `arena`, `singapore`, `team`, …).
 
-Keep **5–8 hanging photos** so the garland stays balanced. Project and education photos shown inside the panel come from `PROJECTS_DATA` and `STORY_DATA` in the same file.
+Keep **5–8 hanging photos** so the garland stays balanced. Photos inside the panel come from `PROJECTS_DATA` and `STORY_DATA` in the same file.
+
+## Editing My Story
+
+Each milestone is one entry in `STORY_DATA.journey`. `category` (`work`, `study` or `club`) drives the filter and `city` (`madrid`, `cologne` or `singapore`) decides where the globe flies. To add a city, add its coordinates to `CITIES` and a route to `ROUTES` in `src/globe.js`, and its label to `CITY_LABELS` in `src/story.js`.
+
+## Performance
+
+The room renders straight to the canvas, redraws shadows only when something moves, and lowers its pixel ratio if the device falls under about 40 fps. `?quality=low` and `?quality=high` force a tier for testing.
 
 ## Run locally
 
