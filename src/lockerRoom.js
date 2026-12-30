@@ -220,7 +220,7 @@ export function createLockerRoom(stage, {
           g.fillRect(24 + x * 15.5, 100 + y * 15.5, 12, 12);
         }
       }
-      [['pathcareers', 'TypeScript'], ['nba-agent', 'Python']].forEach(([n, l], k) => {
+      [['pathcareers', 'TypeScript'], ['daimiel', 'Python']].forEach(([n, l], k) => {
         g.strokeStyle = '#30363d'; g.lineWidth = 2; g.strokeRect(24 + k * 236, 232, 220, 84);
         g.fillStyle = '#4493f8'; g.font = 'bold 20px system-ui'; g.fillText(n, 40 + k * 236, 266);
         g.fillStyle = '#7d8590'; g.font = '16px system-ui'; g.fillText('\u25cf ' + l, 40 + k * 236, 296);

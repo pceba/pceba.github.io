@@ -59,7 +59,7 @@ export const PROJECTS_DATA = [
     highlights: ['$0 full stack', '37×4 evals', 'Live ESPN + DuckDB'],
     stack: ['Python', 'FastAPI', 'DuckDB', 'Hybrid RAG', 'WebSockets'],
     logo: 'assets/logos/daimiel-logo.png',
-    url: 'https://github.com/pceba/nba-agent',
+    url: 'https://github.com/pceba/Daimiel',
     urlLabel: 'GitHub ↗',
     ctaLabel: 'Explore on GitHub',
     photos: [],
